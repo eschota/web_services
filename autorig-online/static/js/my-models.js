@@ -1,6 +1,8 @@
 /**
  * «My models» (owner 2026-10-17, docs/my-gallery-privacy-spec-20261017.md): the owner's own cards with quick
  * controls: 🔒/🌐 private-public, 🗑 delete (10 s undo), ✓ select for bulk actions. Icons + tooltips only.
+ * 2026-11-17 (owner): deleting, like the private mode, comes with the subscription - the page says so and the
+ * locked buttons lead to the plan.
  * API: GET /api/my/tasks, PATCH /api/my/tasks/{id}, DELETE /api/my/tasks/{id}, POST /api/my/tasks/{id}/restore,
  *      POST /api/my/tasks/bulk, GET/POST /api/my/settings.
  */
@@ -10,7 +12,7 @@
     const t = (key, fallback) => {
         try { return (window.I18n && I18n.has && I18n.has(key)) ? I18n.t(key) : fallback; } catch (_) { return fallback; }
     };
-    const state = { items: [], page: 1, total: 0, perPage: 48, canPrivate: false, signedIn: false,
+    const state = { items: [], page: 1, total: 0, perPage: 48, canPrivate: false, canDelete: true, signedIn: false,
                     selected: new Set(), undoSeconds: 10, toastTimer: null, undoIds: [] };
 
     async function api(method, url, body) {
@@ -45,7 +47,7 @@
             + `<input type="checkbox" class="my-sel" ${sel ? 'checked' : ''} title="${escapeAttr(t('my_select', 'Select'))}" aria-label="${escapeAttr(t('my_select', 'Select'))}">`
             + `<div class="my-ctl">`
             + `<button type="button" class="my-ibtn my-vis" data-public="${pub ? 1 : 0}" ${lockDisabled ? 'aria-disabled="true"' : ''} title="${escapeAttr(lockDisabled ? t('my_private_locked', 'Private models come with the subscription') : lockTitle)}" aria-label="${escapeAttr(lockTitle)}">${pub ? (lockDisabled ? '🔐' : '🔒') : '🌐'}</button>`
-            + `<button type="button" class="my-ibtn my-del" ${busy ? 'disabled' : ''} title="${escapeAttr(busy ? t('my_busy', 'Still processing') : t('my_delete', 'Delete for good'))}" aria-label="${escapeAttr(t('my_delete', 'Delete for good'))}">🗑</button>`
+            + `<button type="button" class="my-ibtn my-del" ${busy ? 'disabled' : ''} title="${escapeAttr(busy ? t('my_busy', 'Still processing') : !state.canDelete ? t('my_delete_locked', 'Deleting models comes with the subscription') : t('my_delete', 'Delete for good'))}" aria-label="${escapeAttr(t('my_delete', 'Delete for good'))}">🗑</button>`
             + `</div>`
             + `<span class="my-state" title="${escapeAttr(stateTitle)}" aria-label="${escapeAttr(stateTitle)}">${pub ? '🌐' : '🔒'}</span>`
             + `</div>`;
@@ -121,6 +123,7 @@
     }
 
     async function remove(ids) {
+        if (!state.canDelete) { window.location.href = '/buy-credits'; return; }
         ids.forEach((id) => { const it = item(id); if (it) it.deleting = true; state.selected.delete(id); });
         render();
         try {
@@ -135,7 +138,9 @@
         } catch (e) {
             ids.forEach((id) => { const it = item(id); if (it) it.deleting = false; });
             render();
-            toast(e.code === 'task_busy' ? t('my_busy', 'Still processing') : t('my_error', 'Could not save, try again'));
+            toast(e.code === 'task_busy' ? t('my_busy', 'Still processing')
+                : e.code === 'subscription_required' ? t('my_plan_note', 'Private mode and deleting models are available with the subscription.')
+                : t('my_error', 'Could not save, try again'));
         }
     }
 
@@ -159,6 +164,8 @@
         state.page = page;
         state.total = data.total || 0;
         state.canPrivate = !!data.can_private;
+        state.canDelete = data.can_delete !== false;
+        $('my-plan-note').classList.toggle('hidden', state.canPrivate && state.canDelete);
         state.signedIn = !!data.signed_in;
         state.undoSeconds = data.undo_seconds || 10;
         state.items = page === 1 ? data.items : state.items.concat(data.items);

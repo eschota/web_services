@@ -205,7 +205,7 @@ def phase_line(task: Any) -> str:
                 isinstance(ph.get("seconds"), (int, float)):
             parts.append(f"{ph['id']} {ph['seconds']:.1f} s")
     if isinstance(doc.get("seconds"), (int, float)):
-        parts.append(f"V3 {doc['seconds']:.1f} s")
+        parts.append(f"total {doc['seconds']:.1f} s")
     return " · ".join(parts)
 
 
@@ -213,14 +213,12 @@ def extra_html(task: Any, state: str) -> str:
     from config import APP_URL
 
     lines = []
-    if state == "needs_review":
-        qa = (_settings(task).get("v3") or {}).get("qa") or {}
-        reason = "; ".join(str(r) for r in (qa.get("reasons") or []) if r)[:200] or "QA"
-        lines.append(f"🟡 <b>needs review</b> · {html.escape(reason)}")
-    run = run_id_of(task)
+    run = run_id_of(task)                                 # owner 2026-11-17: no «needs review» line on the card
     if run:
-        url = f"{(APP_URL or '').rstrip('/')}/api/mt/unity/test/index.html?run={run}"
-        lines.append(f'🧊 <a href="{html.escape(url)}">V3 viewer</a>')
+        tid = str(getattr(task, "id", "") or "")
+        url = (f"{(APP_URL or '').rstrip('/')}/task?id={tid}" if tid
+               else f"{(APP_URL or '').rstrip('/')}/static/task4.html?glb=/api/mt/files/{run}/rig/rigged.glb")
+        lines.append(f'🧊 <a href="{html.escape(url)}">Viewer</a>')
     timing = phase_line(task)
     if timing:
         lines.append(f"⏱ {html.escape(timing)}")

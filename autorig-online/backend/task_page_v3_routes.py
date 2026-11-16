@@ -201,7 +201,7 @@ def _v3_shell(task: Any) -> dict[str, Any]:
     v3 = _v3_projection(task)
     state = str(v3.get("state") or "pending")
     progress = float(v3.get("progress") or 0) if isinstance(v3.get("progress"), (int, float)) else 0.0
-    status = {"done": "done", "needs_review": "needs_review", "failed": "failed",
+    status = {"done": "done", "needs_review": "done", "failed": "failed",      # 2026-11-17: no review status
               "blocked_protocol": "failed"}.get(state, "created" if state.startswith("pending") else "processing")
     return {"schema": "autorig.task-v3-shell/1", "status": status, "stage": str(v3.get("stage") or state),
             "stage_id": str(v3.get("stage") or state), "progress": progress, "viewer_url": None,
@@ -312,11 +312,29 @@ def _title(task: Any) -> Optional[str]:
     return None
 
 
+# Owner 2026-11-16 (/dev 638dbc90bc7b): a published rig whose review reasons are all soft is «Ready» for the customer;
+# «needs review» stays the internal signal. Soft = every QA reason is one of these; a reason this list does not know
+# (the numeric deformation, an unconfirmed body plan, an unsure orientation, a validator error) is hard.
+_SOFT_REVIEW = re.compile(r"^(суставы|скин решён в позе|рука проходит сквозь тело|волосы/одежда требуют отдельного слоя|классификация рук)")
+
+
+def _review_kind(task: Any, status: str, viewer: Any) -> Optional[str]:
+    if status != "needs_review":
+        return None
+    try:
+        reasons = [str(r).strip() for r in ((_v3_projection(task).get("qa") or {}).get("reasons") or []) if r]
+    except Exception:  # noqa: BLE001 - an unreadable projection is not «Ready»
+        return "hard"
+    if not reasons or not (isinstance(viewer, dict) and viewer.get("rigged")):
+        return "hard"
+    return "soft" if all(_SOFT_REVIEW.match(r) for r in reasons) else "hard"
+
+
 def _v3_state(task: Any, *, is_admin: bool) -> dict[str, Any]:
     """A V3 conveyor task: Intake's projection decides status, stage and run."""
     shell = _v3_shell(task)
     status = {"created": "created", "processing": "processing", "done": "done",
-              "needs_review": "needs_review", "failed": "error"}.get(str(shell.get("status")), "processing")
+              "needs_review": "done", "failed": "error"}.get(str(shell.get("status")), "processing")
     try:
         progress = max(0.0, min(1.0, float(shell.get("progress") or 0)))
     except (TypeError, ValueError):
@@ -327,6 +345,7 @@ def _v3_state(task: Any, *, is_admin: bool) -> dict[str, Any]:
         "stage_title": str(shell.get("stage") or "")[:120] or None,       # legacy (Russian); use the keys below
         "stage_key": shell.get("stage_key"), "sub_key": shell.get("sub_key"), "stage_seconds": shell.get("stage_seconds"),
         "status": status,
+        "review": _review_kind(task, status, viewer),
         "progress": progress,
         "queue": None,
         "viewer": viewer,
@@ -489,7 +508,9 @@ async def build_state(task: Any, db: Any, *, task_model: Any, cache_dir: Path,
         "schema": "autorig.task-page-v3/1",
         "task_id": task_id,
         "title": _title(task),
+        "is_public": getattr(task, "is_public", None) is not False,     # the viewer's private / public button
         "status": part["status"],
+        "review": part.get("review"),
         "stage": part["stage"],
         "stage_title": part["stage_title"],
         "stage_key": part.get("stage_key"),

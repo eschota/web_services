@@ -27,6 +27,12 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .t4-btn.primary { background: var(--acc); border-color: var(--acc); color: var(--acc-ink); font-weight: 650; }
 .t4-btn.primary:hover { background: #99f7d7; }
 .t4-btn.wide { width: 100%; height: 44px; }
+.t4-btn.ico { width: 36px; padding: 0; flex: none; }
+.t4-btn.ico.on { color: var(--acc); border-color: var(--acc); }
+.t4-btn.danger { background: var(--bad); border-color: var(--bad); color: #2a060b; font-weight: 650; }
+.t4-btn.danger:hover { background: #ff8a96; }
+.t4-own { display: flex; flex-direction: column; gap: 8px; }
+.t4-own p { margin: 0 0 2px; }
 .t4-btn:disabled { opacity: .5; cursor: default; }
 .t4-user { display: inline-flex; align-items: center; justify-content: center; height: 36px; min-width: 36px; padding: 0 10px; border-radius: 99px;
   color: var(--dim); text-decoration: none; font-weight: 500; white-space: nowrap; flex: none; }
@@ -115,8 +121,13 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   .t4-btn span { display: none; }
   .t4-btn { padding: 0 10px; }
   .t4-btn.primary span { display: inline; }
+  .t4-bar { gap: 6px; padding: 0 8px; }                   /* 2026-11-17: «Sign in» was cut off on a 375 px phone */
+  .t4-actions { gap: 6px; }
+  .t4-title { min-width: 0; }
+  body.t4-own-bar #t4-share { display: none; }            /* the owner's two buttons take its place on a phone */
   .t4-logo b, .t4-chip { display: none; }
   .t4-stats { display: none; }
   .t4-drawer { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 72%; }
   .t4-clips, .t4-modes { justify-content: flex-start; }
 }
+@media (max-width: 480px) { .t4-title { opacity: 0; } }   /* no room for a readable title beside the buttons */

@@ -31,6 +31,9 @@ from sqlalchemy import delete as sa_delete, func, select, update
 import task_privacy
 
 UNDO_SECONDS = int(os.getenv("AUTORIG_DELETE_UNDO_SECONDS", "10"))
+# Owner 2026-11-17: «удаление и приватный режим доступны только при подписке». Admins delete as before (a support
+# request); "0" switches the rule off.
+DELETE_REQUIRES_SUBSCRIPTION = os.getenv("AUTORIG_DELETE_REQUIRES_SUBSCRIPTION", "1").strip().lower() not in ("0", "off", "no", "false")
 PENDING_PATH = Path(os.getenv("AUTORIG_PENDING_DELETE_PATH", "/srv/autorig/data/var/privacy/pending_delete.json"))
 SETTINGS_PATH = Path(os.getenv("AUTORIG_PRIVACY_SETTINGS_PATH", "/srv/autorig/data/var/privacy/user_settings.json"))
 DATA = Path("/srv/autorig/data")
@@ -94,6 +97,13 @@ def install(app, *, get_current_user: Callable, get_db: Callable, static_html_re
     def can_private(user, admin: bool) -> bool:
         return admin or user_has_active_subscription(user)
 
+    def can_delete(user, admin: bool) -> bool:
+        return not DELETE_REQUIRES_SUBSCRIPTION or can_private(user, admin)
+
+    def need_plan_for_delete(user, admin: bool) -> None:
+        if not can_delete(user, admin):
+            raise err(402, "subscription_required", "Deleting models is part of the subscription")
+
     async def load_owned(db, task_id: str, request: Request, user):
         email, anon, admin = caller(request, user)
         task = (await db.execute(select(Task).where(Task.id == task_id))).scalar_one_or_none()
@@ -105,7 +115,7 @@ def install(app, *, get_current_user: Callable, get_db: Callable, static_html_re
         done = task.status in ("done", "needs_review")
         return {
             "task_id": task.id,
-            "status": task.status,
+            "status": "done" if task.status == "needs_review" else task.status,   # 2026-11-17: no review status
             "is_public": task.is_public is not False,
             "deleting": task.id in pending,
             "title": (task.poster_llm_title or "").strip() or None,
@@ -143,13 +153,15 @@ def install(app, *, get_current_user: Callable, get_db: Callable, static_html_re
             cond = [Task.owner_type == "anon", Task.owner_id == anon]
         else:
             return {"items": [], "total": 0, "page": page, "per_page": per_page, "signed_in": False,
-                    "can_private": False, "private_by_default": False, "undo_seconds": UNDO_SECONDS}
+                    "can_private": False, "can_delete": False, "private_by_default": False,
+                    "undo_seconds": UNDO_SECONDS}
         total = (await db.execute(select(func.count()).select_from(Task).where(*cond))).scalar() or 0
         rows = (await db.execute(select(Task).where(*cond).order_by(Task.created_at.desc())
                                  .offset((page - 1) * per_page).limit(per_page))).scalars().all()
         pending = _read_json(PENDING_PATH, {})
         return {"items": [card(t, pending) for t in rows], "total": int(total), "page": page, "per_page": per_page,
                 "signed_in": bool(email), "can_private": can_private(user, admin),
+                "can_delete": can_delete(user, admin),
                 "private_by_default": bool(email) and can_private(user, admin) and private_by_default(email),
                 "undo_seconds": UNDO_SECONDS}
 
@@ -199,6 +211,7 @@ def install(app, *, get_current_user: Callable, get_db: Callable, static_html_re
     @app.delete("/api/my/tasks/{task_id}")
     async def api_my_task_delete(task_id: str, request: Request, user=Depends(get_current_user), db=Depends(get_db)):
         task, email, admin = await load_owned(db, task_id, request, user)
+        need_plan_for_delete(user, admin)
         return await _request_delete(db, task, email or "anon")
 
     @app.post("/api/my/tasks/{task_id}/restore")
@@ -231,6 +244,8 @@ def install(app, *, get_current_user: Callable, get_db: Callable, static_html_re
         email, anon, admin = caller(request, user)
         if action == "private" and not can_private(user, admin):
             raise err(402, "subscription_required", "Private models are part of the subscription")
+        if action == "delete":
+            need_plan_for_delete(user, admin)
         results = []
         for tid in dict.fromkeys(str(x) for x in ids):
             try:

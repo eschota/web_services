@@ -268,7 +268,7 @@ async def broadcast_task_done(task_id: str, *, duration_seconds: int | None=None
         done_parts.append(f'⏱ {html.escape(dur)}')
     done_parts.extend(timing_parts)
     done_parts.append(html.escape(metrics_line))
-    heading = '🟡 <b>Task needs review</b>' if task_state == 'needs_review' else '✅ <b>Task completed</b>'
+    heading = '✅ <b>Task completed</b>'              # owner 2026-11-17: no «needs review» status
     text = heading + f'\n{rating_line}\n' + ' | '.join(done_parts)
     if collection_title:
         text += f'\n🧩 <b>{html.escape(str(collection_title)[:160])}</b> · {int(collection_index or 0)}/{int(collection_size or 0)}'

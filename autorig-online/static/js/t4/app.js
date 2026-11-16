@@ -23,6 +23,7 @@ const T = {
   s_analysis: ['Analysing: category and parts', 'Анализ: категория и части'], s_rig: ['Rigging: bones and weights', 'Риг: кости и веса'],
   s_retarget: ['Animations', 'Анимации'], s_qa: ['Quality check', 'Проверка качества'], s_publish: ['Publishing', 'Публикация'],
   s_generation: ['Generating the model', 'Генерация модели'], s_running: ['Processing', 'Обработка'],
+  l_studio: ['Studio', 'Студия'], l_game: ['Game', 'Игра'], l_toon: ['Toon', 'Тун'], l_flat: ['Flat', 'Без света'], l_night: ['Night', 'Ночь'],
   m_pbr: ['Textured', 'Текстуры'], m_clay: ['Clay', 'Глина'], m_weights: ['Weights', 'Веса'], m_bones: ['Bones', 'Кости'],
   replay: ['Replay the rig build', 'Повторить сборку рига'], reset: ['Reset view', 'Сбросить вид'],
   b_new: ['New', 'Новая'], b_share: ['Share', 'Ссылка'], b_download: ['Download', 'Скачать'], signin: ['Sign in', 'Войти'],
@@ -39,6 +40,16 @@ const T = {
   dl_failed: ['Export failed. Try again.', 'Экспорт не удался. Повторите.'], dl_offline: ['Exporters are busy, this can take a few minutes.', 'Экспортёры заняты, это может занять несколько минут.'],
   dl_free: ['Viewing is free. Downloads need a plan.', 'Просмотр бесплатный. Для скачивания нужен тариф.'],
   stats: ['{v} verts · {t} tris · {b} bones', '{v} вершин · {t} треуг. · {b} костей'],
+  b_private: ['Make private', 'Сделать приватной'], b_public: ['Private · make public', 'Приватная · сделать публичной'], b_delete: ['Delete the model', 'Удалить модель'],
+  own_title: ['Private mode and deleting', 'Приватность и удаление'],
+  own_sub: ['Private mode and deleting models are available with the subscription.', 'Приватный режим и удаление моделей доступны только по подписке.'],
+  own_public: ['Without it a model stays public: it is shown in the gallery and opens by its link.', 'Без подписки модель остаётся публичной: она видна в галерее и открывается по ссылке.'],
+  own_plan: ['Subscription', 'Подписка'], own_wait: ['Waiting for the payment… then the button works.', 'Ждём оплату… после неё кнопка заработает.'],
+  now_private: ['Private: only you can see it', 'Приватная: видите только вы'], now_public: ['Public: in the gallery', 'Публичная: видна в галерее'],
+  del_ask: ['Delete this model for good? Its files, pages and previews are erased.', 'Удалить модель навсегда? Файлы, страницы и превью будут стёрты.'],
+  del_yes: ['Delete for good', 'Удалить навсегда'], del_no: ['Cancel', 'Отмена'], del_undo: ['Undo', 'Вернуть'],
+  del_wait: ['Deleting… {n}', 'Удаляем… {n}'], del_busy: ['The model is still being processed.', 'Модель ещё обрабатывается.'],
+  save_err: ['Could not save, try again', 'Не удалось сохранить, повторите'],
 };
 const tr = (k, vars) => {
   let s = (T[k] || [k, k])[RU ? 1 : 0];
@@ -104,6 +115,18 @@ function setMode(mode) {
   document.querySelectorAll('#t4-modes [data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
 }
 document.querySelectorAll('#t4-modes [data-mode]').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
+// Looks (owner 2026-11-16): one click = a shader + a light; kept per browser, ?look=<name> opens the page in one
+function setLook(name, keep) {
+  if (!viewer.setLook(name)) return;
+  document.querySelectorAll('#t4-looks [data-look]').forEach((b) => b.classList.toggle('on', b.dataset.look === name));
+  if (keep) try { localStorage.setItem('t4_look', name); } catch (e) { /* private mode */ }
+}
+document.querySelectorAll('#t4-looks [data-look]').forEach((b) => { b.onclick = () => setLook(b.dataset.look, true); });
+{
+  let look0 = new URLSearchParams(location.search).get('look') || '';
+  if (!look0) try { look0 = localStorage.getItem('t4_look') || ''; } catch (e) { /* private mode */ }
+  setLook(viewer.looks.includes(look0) ? look0 : 'studio', false);
+}
 let bonesOn = false;
 $('t4-bones').onclick = () => { bonesOn = !bonesOn; viewer.setBones(bonesOn); $('t4-bones').classList.toggle('on', bonesOn); };
 $('t4-replay').onclick = () => viewer.replay();
@@ -141,7 +164,8 @@ async function showModel(v, finished, stamp) {
     if (!viewer.hasModel) { bar.hidden = false; bar.firstElementChild.style.width = '4%'; }
     if (m.rig) {                                          // the rig says where the character faces: the camera stands in front
       const doc = await Promise.race([api(m.rig), new Promise((res) => setTimeout(() => res(null), 2500))]);
-      if (doc && doc.body && doc.body.forward_axis) viewer.setFront(String(doc.body.forward_axis));
+      const fa = doc && (doc.forward_axis || (doc.body && doc.body.forward_axis));   // rig.json keeps it at the top level
+      if (fa) viewer.setFront(String(fa));
     }
     await viewer.load(m.url, { rigged: m.rigged, intro, onProgress: (f) => {
       bar.firstElementChild.style.width = `${Math.round(4 + f * 96)}%`;
@@ -173,6 +197,7 @@ function stageText(s) {
 }
 function render(s) {
   lastState = s;
+  if (typeof s.is_public === 'boolean' && s.is_public !== isPublic) { isPublic = s.is_public; syncOwner(); }
   const status = String(s.status || '');
   const finished = status === 'done' || status === 'needs_review';
   if (!document.getElementById('task-seo-heading') && s.title) $('t4-name').textContent = s.title;
@@ -207,7 +232,8 @@ const TARGETS = [
   { id: 'unity', name: 'Unity', ext: 'FBX' }, { id: 'unreal', name: 'Unreal Engine', ext: 'FBX' },
   { id: 'blender', name: 'Blender', ext: 'BLEND' }, { id: 'glb', name: 'glTF', ext: 'GLB' },
 ];
-let drawerOpen = false, pending = null, job = null, payWatch = 0, paywallSeen = false;
+let drawerOpen = false, drawerMode = 'dl', pending = null, job = null, payWatch = 0, paywallSeen = false;
+let isPublic = true, ownAction = '', delTimer = 0;       // the owner's panel: private mode and delete (below)
 const intentSent = new Set();
 function el(tag, props, ...kids) {
   const n = document.createElement(tag);
@@ -225,12 +251,15 @@ async function loadManifest() {
     const chip = $('t4-cat');
     chip.hidden = !cat.category || cat.category === 'unknown';
     chip.textContent = cat.category || '';
+    syncOwner();
     if (drawerOpen) renderDrawer();
   }
   return manifest;
 }
-function openDrawer() {
+function openDrawer(mode) {
   drawerOpen = true;
+  drawerMode = mode === 'own' ? 'own' : 'dl';
+  $('t4-drawer-title').textContent = tr(drawerMode === 'own' ? 'own_title' : 'dl_title');
   $('t4-drawer').hidden = false;
   document.body.classList.add('t4-drawer-open');
   renderDrawer();
@@ -247,11 +276,12 @@ function watchPayment() {
   clearInterval(payWatch);
   const check = async () => {
     const m = await loadManifest();
-    if (m && m.access && m.access.allowed) {
+    const a = (m && m.access) || {};
+    if (drawerMode === 'own' ? (a.subscription_active || a.admin) : a.allowed) {
       clearInterval(payWatch); payWatch = 0;
       funnel('purchase', { value: Number(m.plan && m.plan.price_usd) || 20, currency: 'USD', props: { plan: 'unlimited_monthly' } });
       renderDrawer();
-      if (pending) startExport(pending);
+      if (drawerMode !== 'own' && pending) startExport(pending);
     }
   };
   payWatch = setInterval(check, 5000);
@@ -294,10 +324,89 @@ function paywall(access, plan) {
   box.append(wait);
   return box;
 }
-function renderDrawer() {
+// Owner 2026-11-17: the task's owner gets two buttons, «private» and «delete». Both are part of the subscription: without
+// one a click opens this panel with the explanation and the plan. PATCH / DELETE /api/my/tasks/<id>, POST …/restore.
+function ownerOf() {
+  const a = (manifest && manifest.access) || {};
+  return { owner: !!(a.owner || a.admin), paid: !!(a.subscription_active || a.admin), signedIn: !!a.signed_in };
+}
+function syncOwner() {
+  const lock = $('t4-private'), del = $('t4-delete');
+  const show = ownerOf().owner && UUID.test(taskId);
+  lock.hidden = del.hidden = !show;
+  document.body.classList.toggle('t4-own-bar', show);
+  lock.classList.toggle('on', !isPublic);
+  lock.title = tr(isPublic ? 'b_private' : 'b_public');
+  lock.setAttribute('aria-label', lock.title);
+  lock.setAttribute('aria-pressed', isPublic ? 'false' : 'true');
+}
+function openOwn(action) { ownAction = action; openDrawer('own'); }
+async function togglePrivate() {
+  if (isPublic && !ownerOf().paid) { openOwn('private'); return; }
+  const r = await api(`/api/my/tasks/${encodeURIComponent(taskId)}`, { method: 'PATCH', body: JSON.stringify({ is_public: !isPublic }) });
+  if (r.ok && r.body) { isPublic = r.body.is_public !== false; syncOwner(); toast(tr(isPublic ? 'now_public' : 'now_private')); }
+  else if (r.status === 402) openOwn('private');
+  else toast(tr('save_err'), 4000);
+}
+async function doDelete(e) {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  const base = `/api/my/tasks/${encodeURIComponent(taskId)}`;
+  const r = await api(base, { method: 'DELETE' });
+  if (!r.ok) {
+    const code = r.body && r.body.detail && r.body.detail.error_string;
+    if (r.status === 402) { await loadManifest(); renderDrawer(); return; }   // the subscription ended meanwhile
+    toast(tr(code === 'task_busy' ? 'del_busy' : 'save_err'), 4000);
+    btn.disabled = false;
+    return;
+  }
+  let left = Number(r.body && r.body.undo_seconds) || 10;
+  const text = el('p', { class: 't4-muted' });
+  const undo = el('button', { class: 't4-btn wide', onclick: async () => {
+    clearInterval(delTimer); delTimer = 0;
+    const u = await api(`${base}/restore`, { method: 'POST' });
+    if (u.ok && u.body) { isPublic = u.body.is_public !== false; syncOwner(); }
+    closeDrawer();
+  } }, tr('del_undo'));
   const body = $('t4-drawer-body');
   body.innerHTML = '';
+  body.append(text, undo);
+  const tick = () => {
+    text.textContent = tr('del_wait', { n: String(Math.max(0, left)) });
+    if (left-- <= 0) { clearInterval(delTimer); location.href = '/my'; }
+  };
+  delTimer = setInterval(tick, 1000);
+  tick();
+}
+function renderOwn(body) {
+  const o = ownerOf(), plan = manifest.plan || {};
+  if (o.paid && ownAction === 'private') { closeDrawer(); togglePrivate(); return; }   // paid a moment ago: finish the click
+  if (o.paid) {                                           // delete: one confirmation, then the server's undo window
+    body.append(el('p', { class: 't4-muted' }, tr('del_ask')),
+      el('div', { class: 't4-own' }, el('button', { class: 't4-btn wide danger', onclick: doDelete }, tr('del_yes')),
+        el('button', { class: 't4-btn wide', onclick: closeDrawer }, tr('del_no'))));
+    return;
+  }
+  funnel('paywall_view', { once: 'privacy', props: { reason: `privacy_${ownAction}` } });
+  const box = el('div', { class: 't4-own' }, el('p', {}, tr('own_sub')), el('p', { class: 't4-muted' }, tr('own_public')));
+  if (!o.signedIn) {
+    box.append(el('a', { class: 't4-btn primary wide', href: `/auth/login?next=${encodeURIComponent(location.pathname + location.search)}`,
+      onclick: () => funnel('sign_up_prompt', {}) }, tr('dl_signin_go')));
+  } else if (plan.checkout_url) {
+    const wait = el('p', { class: 't4-wait', hidden: true }, tr('own_wait'));
+    const price = `$${Number(plan.price_usd).toFixed(plan.price_usd % 1 ? 2 : 0)}`;
+    box.append(el('a', { class: 't4-btn primary wide t4-plan', href: String(plan.checkout_url).replace('source=task_download', 'source=task_privacy'), target: '_blank', rel: 'noopener',
+      onclick: () => { wait.hidden = false; funnel('checkout_start', { props: { plan: 'unlimited_monthly', reason: `privacy_${ownAction}` } }); watchPayment(); } },
+      el('b', {}, tr('own_plan')), el('span', {}, `${price} ${tr('dl_month')}`)), wait);
+  }
+  body.append(box);
+}
+function renderDrawer() {
+  const body = $('t4-drawer-body');
+  if (delTimer) return;                                   // the delete countdown owns the panel
+  body.innerHTML = '';
   if (!manifest) { body.append(el('p', { class: 't4-muted' }, '…')); return; }
+  if (drawerMode === 'own') { renderOwn(body); return; }
   if (!manifest.available && manifest.legacy_url) {       // a task of the old pipeline: its files are on the classic page
     body.append(el('a', { class: 't4-btn primary wide', href: manifest.legacy_url, onclick: () => funnel('download_click', { props: { target: 'classic' } }) }, tr('dl_classic')));
     return;
@@ -379,8 +488,10 @@ async function startExport(req) {
   };
   step(true);
 }
-$('t4-dl').onclick = () => (drawerOpen ? closeDrawer() : openDrawer());
+$('t4-dl').onclick = () => (drawerOpen && drawerMode === 'dl' ? closeDrawer() : openDrawer('dl'));
 $('t4-drawer-close').onclick = closeDrawer;
+$('t4-private').onclick = () => togglePrivate();
+$('t4-delete').onclick = () => (drawerOpen && drawerMode === 'own' && ownAction === 'delete' ? closeDrawer() : openOwn('delete'));
 
 // ------------------------------------------------------------------ upload, share, account
 const MODEL_EXT = ['glb', 'gltf', 'fbx', 'obj', 'zip'], IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp'];
@@ -446,5 +557,5 @@ if (/^\/static\/lab\/[\w.-]+\.glb$/.test(labGlb)) {      // a lab build for revi
 } else if (!UUID.test(taskId)) setStatus('fail', tr('missing'), '', null);
 else {
   poll();
-  loadManifest().then(() => { if (params.get('dl') === '1') openDrawer(); });
+  loadManifest().then(() => { if (params.get('dl') === '1') openDrawer('dl'); });
 }
