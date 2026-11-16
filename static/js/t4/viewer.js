@@ -5,10 +5,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const INTERNAL_CLIPS = new Set(['rig_check']);
 const VOXEL_RES = 46;            // cells along the model's longest side
 const MAX_SAMPLES = 260000;      // vertices looked at when voxelizing
+const CREASE = 40 * Math.PI / 180;   // a file without normals: edges softer than this are smoothed
 
 const boneColor = (i, out = new THREE.Color()) => out.setHSL((i * 0.61803398875 + 0.07) % 1, 0.78, 0.52);
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -612,6 +614,19 @@ export function createViewer(host) {
       }
       verts += o.geometry.attributes.position.count;
       tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+      if (!o.geometry.attributes.normal) {
+        // The file has no normals (2026-11-16, the cow 4f11df96: an FBX without smoothing data; owner: «у каждого
+        // полигона видны треугольники»): the loader then shades every face flat. Normals are built here - smooth
+        // across every edge softer than CREASE, hard edges stay hard - by position, so a UV seam does not show.
+        const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+        try {
+          o.geometry.computeBoundingBox();
+          const size = o.geometry.boundingBox.getSize(new THREE.Vector3()).length();
+          if (n <= 400000 && size > 0.05) { const g2 = toCreasedNormals(o.geometry, CREASE); if (g2 !== o.geometry) { o.geometry.dispose(); o.geometry = g2; } }
+          else o.geometry.computeVertexNormals();
+        } catch (e) { try { o.geometry.computeVertexNormals(); } catch (e2) { /* flat stays */ } }
+        if (o.geometry.attributes.normal) for (const m of mats) if (m.flatShading) { m.flatShading = false; m.needsUpdate = true; }
+      }
     });
     st.bones = [...bones];
     root.updateMatrixWorld(true);
