@@ -221,7 +221,9 @@ export function createViewer(host) {
   };
   const LOOKS = {
     studio: { mix: 0, amb: 0, steps: 0, spec: 1, self: 0, rim: 0.3, rimPow: 3.0, rimBias: 0.45, rimCol: 0xcfe0ff, key: 2.4, keyCol: 0xfff2e2, back: 1.1, fill: 0.35, env: 0.85, tone: true, shadow: 0.42, bg: null },
-    game: { mix: 1, amb: 0.78, steps: 0, spec: 0, self: 0, rim: 0.7, rimPow: 2.2, rimBias: 0.8, rimCol: 0xfff6e6, key: 2.4, keyCol: 0xfff2e2, back: 1.1, fill: 0.35, env: 0.85, tone: false, shadow: 0.34, bg: null },
+    // 2026-11-16, the customer on the five looks: «между 3 и 4» - between Toon and Flat: the texture's own colour, a fifth
+    // of it left to the light, the shadow's edge half soft, a light rim
+    game: { mix: 1, amb: 0.8, steps: 0.5, spec: 0, self: 0, rim: 0.32, rimPow: 3.0, rimBias: 0.7, rimCol: 0xffffff, key: 2.4, keyCol: 0xfff2e2, back: 1.1, fill: 0.35, env: 0.85, tone: false, shadow: 0.36, bg: null },
     toon: { mix: 1, amb: 0.58, steps: 1, spec: 0, self: 0, rim: 0.6, rimPow: 3.6, rimBias: 0.65, rimCol: 0xffffff, key: 2.4, keyCol: 0xfff2e2, back: 1.1, fill: 0.35, env: 0.85, tone: false, shadow: 0.42, bg: null },
     flat: { mix: 1, amb: 1, steps: 0, spec: 0, self: 0, rim: 0, rimPow: 3, rimBias: 0, rimCol: 0xffffff, key: 2.4, keyCol: 0xfff2e2, back: 1.1, fill: 0.35, env: 0.85, tone: false, shadow: 0.3, bg: null },
     night: { mix: 0, amb: 0, steps: 0, spec: 0.6, self: 0.2, rim: 0.85, rimPow: 2.6, rimBias: 0.7, rimCol: 0x7fb0ff, key: 0.45, keyCol: 0x9db7ff, back: 1.4, fill: 0.05, env: 0.1, tone: true, shadow: 0.25, bg: 0x05070c },
