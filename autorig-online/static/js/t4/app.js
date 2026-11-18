@@ -31,6 +31,8 @@ const T = {
   pick: ['Pick a 3D model (GLB, FBX, OBJ, ZIP) or a picture', 'Выберите 3D-модель (GLB, FBX, OBJ, ZIP) или картинку'],
   dl_title: ['Download', 'Скачать'], dl_classic: ['Open the download page', 'Открыть страницу скачивания'], dl_notready: ['The rig is not ready yet.', 'Риг ещё не готов.'],
   dl_anim: ['With animations', 'С анимациями'], dl_mixamo: ['Mixamo bone names', 'Имена костей Mixamo'],
+  dl_tex: ['Textures inside the file', 'Текстуры внутри файла'],
+  dl_tex_hint: ['FBX and BLEND carry the textures inside the file. Untick to get a ZIP: the file plus a “textures” folder. GLB always has them inside.', 'FBX и BLEND содержат текстуры внутри файла. Снимите галочку, чтобы получить ZIP: файл и папку «textures» рядом. В GLB текстуры всегда внутри.'],
   dl_signin: ['Sign in to download', 'Войдите, чтобы скачать'], dl_signin_go: ['Sign in with Google', 'Войти через Google'],
   dl_notowner: ['Only the owner of this task can download it. Upload your own model — it takes a few minutes.', 'Скачать может только владелец задачи. Загрузите свою модель — это несколько минут.'],
   dl_sub: ['Unlimited downloads', 'Безлимитные скачивания'], dl_month: ['/ month', '/ месяц'],
@@ -423,7 +425,9 @@ function renderDrawer() {
   const row = el('div', { class: 't4-opts' });
   if (opts.clips) row.append(el('label', {}, el('input', { type: 'checkbox', id: 't4-o-anim', checked: true }), ` ${tr('dl_anim')}`));
   if (opts.mixamo) row.append(el('label', {}, el('input', { type: 'checkbox', id: 't4-o-mixamo' }), ` ${tr('dl_mixamo')}`));
+  if (opts.textures && opts.textures.includes('separate')) row.append(el('label', { title: tr('dl_tex_hint') }, el('input', { type: 'checkbox', id: 't4-o-tex', checked: true }), ` ${tr('dl_tex')}`));
   if (row.childNodes.length) body.append(row);
+  if (opts.textures && opts.textures.includes('separate')) body.append(el('p', { class: 't4-muted t4-hint' }, tr('dl_tex_hint')));
   body.append(el('div', { class: 't4-job', id: 't4-job', hidden: true }, el('span', { id: 't4-job-text' }), el('i', {}, el('i', { id: 't4-job-fill' }))));
   if (!access.allowed) body.append(paywall(access, manifest.plan || {}));
   else if (manifest.exporter && !manifest.exporter.online) body.append(el('p', { class: 't4-muted' }, tr('dl_offline')));
@@ -441,8 +445,8 @@ function showJob(view) {
 }
 function chooseTarget(target) {
   if (!manifest) return;
-  const anim = $('t4-o-anim'), mix = $('t4-o-mixamo');
-  const req = { target, clips: anim && !anim.checked ? [] : 'all', mesh: true, mixamo: !!(mix && mix.checked) };
+  const anim = $('t4-o-anim'), mix = $('t4-o-mixamo'), tex = $('t4-o-tex');
+  const req = { target, clips: anim && !anim.checked ? [] : 'all', mesh: true, mixamo: !!(mix && mix.checked), textures: tex && !tex.checked ? 'separate' : 'embedded' };
   const locked = !(manifest.access && manifest.access.allowed);
   notifyIntent(target, locked);
   funnel('download_click', { props: { target, ...(locked ? { locked: true } : {}) } });
