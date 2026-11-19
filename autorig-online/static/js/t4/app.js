@@ -468,7 +468,7 @@ async function libLoad() {
   if (!run) return;
   if (lib.run !== run) { lib.run = run; lib.doc = null; lib.clip = null; lib.canEdit = null; }
   const my = ++lib.busy;
-  const qs = `lang=${RU ? 'ru' : 'en'}&limit=600&q=${encodeURIComponent(lib.q)}&tag=${encodeURIComponent(lib.tag)}`;
+  const qs = `lang=${RU ? 'ru' : 'en'}&limit=1000&q=${encodeURIComponent(lib.q)}&tag=${encodeURIComponent(lib.tag)}`;
   const r = await api(`/api/mt/runs/${run}/animpick?${qs}`);
   if (my !== lib.busy) return;
   if (r.ok && r.body) { lib.doc = r.body; if (drawerOpen && drawerMode === 'lib') renderLibList(); }
