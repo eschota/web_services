@@ -152,3 +152,27 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .t4-slider i { font-style: normal; }
 .t4-slider span { text-align: right; font-variant-numeric: tabular-nums; color: var(--txt); }
 .t4-slider input { width: 100%; accent-color: var(--acc); }
+
+/* library panel UX (2026-11-20): a list as tall as the screen allows, loading mark, previous / next, the phone sheet */
+.t4-liblist { max-height: max(170px, calc(100dvh - 520px)); scroll-padding: 4px; }
+.t4-libitem:focus, .t4-libitem:focus-visible { outline: none; }
+.t4-libitem.loading { border-style: dashed; animation: t4pulse .7s ease-in-out infinite alternate; }
+@keyframes t4pulse { from { opacity: 1; } to { opacity: .55; } }
+.t4-libcount { margin-left: auto; align-self: center; font-size: 11px; color: var(--dim); white-space: nowrap; }
+.t4-libhead { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.t4-libhead .t4-libname { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t4-libdur { color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+.t4-nav { flex: none; width: 26px; height: 26px; padding: 0; border-radius: 7px; border: 1px solid var(--line); background: transparent; color: var(--txt); font: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+.t4-nav:hover { border-color: var(--acc); color: var(--acc); }
+.t4-keys { font-size: 11px; margin-top: 2px; }
+.t4-libtools .t4-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+@media (max-width: 760px) {
+  body.t4-lib-open .t4-view { height: 50%; bottom: auto; }          /* the model moves into the free half */
+  body.t4-lib-open .t4-drawer { max-height: 50%; padding: 10px 12px; }
+  body.t4-lib-open .t4-drawer header { margin-bottom: 6px; }
+  body.t4-lib-open .t4-tags { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 6px 0; }
+  body.t4-lib-open .t4-tag { flex: none; }
+  body.t4-lib-open .t4-liblist { max-height: 17dvh; }
+  body.t4-lib-open .t4-libtools { margin-top: 6px; padding-top: 6px; gap: 3px; }
+  body.t4-lib-open .t4-keys { display: none; }
+}

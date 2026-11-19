@@ -58,6 +58,8 @@ const T = {
   lib_speed: ['Speed', 'Скорость'], lib_mirror: ['Mirror', 'Зеркало'], lib_reset: ['Reset', 'Сбросить'],
   lib_add: ['Add to the model', 'Добавить в модель'], lib_added: ['Added: it is now in the downloads', 'Добавлено: клип попадёт в скачивание'],
   lib_owner: ['Only the owner of the task can add clips to the model.', 'Добавлять клипы в модель может только владелец задачи.'],
+  lib_inplace: ['In place', 'На месте'], lib_keys: ['↑ ↓ ← → step through the clips', '↑ ↓ ← → — листать клипы'],
+  lib_prev: ['Previous clip', 'Предыдущий клип'], lib_next: ['Next clip', 'Следующий клип'],
   lib_err: ['Could not load the clip, try again', 'Не удалось загрузить клип, повторите'],
   save_err: ['Could not save, try again', 'Не удалось сохранить, повторите'],
 };
@@ -279,10 +281,11 @@ function openDrawer(mode) {
   $('t4-drawer-title').textContent = tr(drawerMode === 'own' ? 'own_title' : drawerMode === 'lib' ? 'lib_title' : 'dl_title');
   $('t4-drawer').hidden = false;
   document.body.classList.add('t4-drawer-open');
+  document.body.classList.toggle('t4-lib-open', drawerMode === 'lib');
   renderDrawer();
   loadManifest();
 }
-function closeDrawer() { drawerOpen = false; $('t4-drawer').hidden = true; document.body.classList.remove('t4-drawer-open'); }
+function closeDrawer() { drawerOpen = false; $('t4-drawer').hidden = true; document.body.classList.remove('t4-drawer-open', 't4-lib-open'); }
 function notifyIntent(target, locked) {
   const k = `${target}:${locked}`;
   if (intentSent.has(k)) return;
@@ -453,7 +456,8 @@ function renderDrawer() {
 // Server: GET /api/mt/runs/<run>/animpick?q&tag&lang (the clips this rig can play), .../<clip>/preview.json?k&<options>
 // (the clip retargeted onto this rig, built on request), GET / POST /api/mt/runs/<run>/clips (the owner adds a clip).
 const lib = { run: '', q: '', tag: '', doc: null, clip: null, busy: 0, canEdit: null, timer: 0,
-  opts: { head_pitch_deg: 0, elbows_deg: 0, speed: 1, mirror: false } };
+  loading: '', opts: { head_pitch_deg: 0, elbows_deg: 0, speed: 1, mirror: false, in_place: true } };
+const LIB_DEF = { head_pitch_deg: 0, elbows_deg: 0, speed: 1, mirror: false, in_place: true };
 function libRun() { const k = String(loadingKey || modelKey || ''), r = k.split(':')[0]; return RUN.test(r) && /:rig:/.test(k) ? r : ''; }
 function libQuery() {
   const o = lib.opts, p = [];
@@ -461,6 +465,7 @@ function libQuery() {
   if (o.elbows_deg) p.push(`elbows_deg=${o.elbows_deg}`);
   if (o.speed !== 1) p.push(`speed=${o.speed}`);
   if (o.mirror) p.push('mirror=1');
+  if (o.in_place === false) p.push('in_place=0');
   return p.join('&');
 }
 async function libLoad() {
@@ -480,17 +485,42 @@ async function libLoad() {
 }
 async function libPlay(item) {
   if (!item) return;
-  lib.clip = item;
-  renderLibList(); renderLibTools();
+  lib.clip = item; lib.loading = item.id;
+  libMark(); renderLibTools();
   const q = libQuery();
   const url = `/api/mt/runs/${lib.run}/${item.preview}${q ? `&${q}` : ''}`;
   const my = ++lib.busy;
   const r = await fetch(url, { credentials: 'same-origin' }).then(async (x) => ({ ok: x.ok, status: x.status, body: await x.json().catch(() => null) })).catch(() => ({ ok: false, status: 0, body: null }));
   if (my !== lib.busy) return;
+  lib.loading = ''; libMark();
   if (r.status === 409) { await libLoad(); const again = lib.doc && lib.doc.items.find((x) => x.id === item.id); if (again && again.preview !== item.preview) libPlay(again); return; }
   if (!r.ok || !r.body) { toast(tr('lib_err')); return; }
   viewer.previewClip(r.body);
 }
+function libMark() {
+  const box = $('t4-lib-list');
+  if (!box) return;
+  for (const b of box.children) {
+    const on = !!lib.clip && b.dataset.id === lib.clip.id;
+    b.classList.toggle('on', on); b.classList.toggle('loading', on && lib.loading === lib.clip.id);
+    if (on) b.scrollIntoView({ block: 'nearest' });
+  }
+}
+function libStep(d) {
+  const items = (lib.doc && lib.doc.items) || [];
+  if (!items.length) return;
+  const i = lib.clip ? items.findIndex((x) => x.id === lib.clip.id) : -1;
+  const j = i < 0 ? 0 : Math.max(0, Math.min(items.length - 1, i + d));
+  if (j !== i) libPlay(items[j]);
+}
+addEventListener('keydown', (e) => {
+  if (!drawerOpen || drawerMode !== 'lib' || e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = e.target || {}, tag = (t.tagName || '').toLowerCase(), search = tag === 'input' && t.type === 'search';
+  if ((tag === 'input' && !search) || tag === 'textarea') return;
+  const d = { ArrowDown: 2, ArrowUp: -2, ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (d && !(search && Math.abs(d) === 1)) { e.preventDefault(); libStep(d); }
+  else if (e.key === 'Enter' && search) { e.preventDefault(); const it = lib.doc && lib.doc.items[0]; if (it) libPlay(it); }
+});
 function renderLibList() {
   const box = $('t4-lib-list');
   if (!box) return;
@@ -504,13 +534,16 @@ function renderLibList() {
       const on = (lib.tag || 'all') === t.id;
       tags.append(el('button', { class: `t4-tag${on ? ' on' : ''}`, type: 'button', onclick: () => { lib.tag = t.id === 'all' ? '' : t.id; libLoad(); } }, `${t.label} ${t.count}`));
     }
+    if (lib.q || lib.tag) tags.append(el('span', { class: 't4-libcount' }, tr('lib_count').replace('{n}', d.total)));
   }
   if (!d) { box.append(el('p', { class: 't4-muted' }, '…')); return; }
   if (!d.items.length) { box.append(el('p', { class: 't4-muted' }, tr('lib_empty'))); return; }
   for (const it of d.items) {
     const on = lib.clip && lib.clip.id === it.id;
-    box.append(el('button', { class: `t4-libitem${on ? ' on' : ''}`, type: 'button', onclick: () => libPlay(it) },
-      el('b', {}, it.label || it.name), el('span', {}, `${Number(it.duration).toFixed(1)}s`)));
+    const b = el('button', { class: `t4-libitem${on ? ' on' : ''}`, type: 'button', title: it.label || it.name, onclick: () => libPlay(it) },
+      el('b', {}, it.label || it.name), el('span', {}, `${Number(it.duration).toFixed(1)}s`));
+    b.dataset.id = it.id;
+    box.append(b);
   }
 }
 function libSlider(key, label, min, max, step, fmt) {
@@ -521,28 +554,35 @@ function libSlider(key, label, min, max, step, fmt) {
     clearTimeout(lib.timer);
     lib.timer = setTimeout(() => libPlay(lib.clip), 220);
   };
+  input.ondblclick = () => { input.value = String(LIB_DEF[key]); input.oninput(); };
   return el('label', { class: 't4-slider' }, el('i', {}, label), input, out);
 }
 function renderLibTools() {
   const box = $('t4-lib-tools');
   if (!box) return;
   box.innerHTML = '';
-  if (!lib.clip) { box.append(el('p', { class: 't4-muted' }, tr('lib_hint'))); return; }
+  if (!lib.clip) { box.append(el('p', { class: 't4-muted' }, tr('lib_hint')), el('p', { class: 't4-muted t4-keys' }, tr('lib_keys'))); return; }
   const deg = (x) => `${x > 0 ? '+' : ''}${x}°`;
-  box.append(el('b', { class: 't4-libname' }, lib.clip.label || lib.clip.name));
+  box.append(el('div', { class: 't4-libhead' },
+    el('button', { class: 't4-nav', type: 'button', title: tr('lib_prev'), 'aria-label': tr('lib_prev'), onclick: () => libStep(-1) }, '‹'),
+    el('b', { class: 't4-libname', title: lib.clip.label || lib.clip.name }, lib.clip.label || lib.clip.name),
+    el('span', { class: 't4-libdur' }, `${Number(lib.clip.duration).toFixed(1)}s`),
+    el('button', { class: 't4-nav', type: 'button', title: tr('lib_next'), 'aria-label': tr('lib_next'), onclick: () => libStep(1) }, '›')));
   if (lib.doc && lib.doc.category === 'humanoid') {
     box.append(libSlider('head_pitch_deg', tr('lib_head'), -30, 30, 1, deg), libSlider('elbows_deg', tr('lib_elbows'), -30, 30, 1, deg));
   }
   box.append(libSlider('speed', tr('lib_speed'), 0.5, 2, 0.05, (x) => `×${x.toFixed(2)}`));
   const mir = el('input', { type: 'checkbox', checked: lib.opts.mirror });
   mir.onchange = () => { lib.opts.mirror = mir.checked; libPlay(lib.clip); };
-  const reset = el('button', { class: 't4-btn', type: 'button', onclick: () => { lib.opts = { head_pitch_deg: 0, elbows_deg: 0, speed: 1, mirror: false }; renderLibTools(); libPlay(lib.clip); } }, tr('lib_reset'));
-  box.append(el('div', { class: 't4-opts' }, el('label', {}, mir, ` ${tr('lib_mirror')}`), reset));
+  const inp = el('input', { type: 'checkbox', checked: lib.opts.in_place !== false });
+  inp.onchange = () => { lib.opts.in_place = inp.checked; libPlay(lib.clip); };
+  const reset = el('button', { class: 't4-btn', type: 'button', onclick: () => { lib.opts = { ...LIB_DEF }; renderLibTools(); libPlay(lib.clip); } }, tr('lib_reset'));
+  box.append(el('div', { class: 't4-opts' }, el('label', {}, mir, ` ${tr('lib_mirror')}`), el('label', {}, inp, ` ${tr('lib_inplace')}`), reset));
   if (lib.canEdit) {
     box.append(el('button', { class: 't4-btn primary wide', type: 'button', onclick: async (e) => {
       const btn = e.currentTarget; btn.disabled = true;
       const o = {};
-      for (const [k, v] of Object.entries(lib.opts)) if (v !== (k === 'speed' ? 1 : k === 'mirror' ? false : 0)) o[k] = v;
+      for (const [k, v] of Object.entries(lib.opts)) if (v !== LIB_DEF[k]) o[k] = v;
       const r = await api(`/api/mt/runs/${lib.run}/clips`, { method: 'POST', body: JSON.stringify({ add: [lib.clip.id], options: o }) });
       btn.disabled = false;
       toast(r.ok ? tr('lib_added') : ((r.body && r.body.detail && (r.body.detail.message_string || r.body.detail.error_string)) || tr('save_err')));
