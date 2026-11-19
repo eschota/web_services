@@ -51,6 +51,14 @@ const T = {
   del_ask: ['Delete this model for good? Its files, pages and previews are erased.', 'Удалить модель навсегда? Файлы, страницы и превью будут стёрты.'],
   del_yes: ['Delete for good', 'Удалить навсегда'], del_no: ['Cancel', 'Отмена'], del_undo: ['Undo', 'Вернуть'],
   del_wait: ['Deleting… {n}', 'Удаляем… {n}'], del_busy: ['The model is still being processed.', 'Модель ещё обрабатывается.'],
+  lib_title: ['Animation library', 'Библиотека анимаций'], lib_btn: ['Library', 'Библиотека'],
+  lib_search: ['Search: walk, dance, punch…', 'Поиск: ходьба, танец, удар…'], lib_empty: ['Nothing found', 'Ничего не найдено'],
+  lib_hint: ['Click a clip: it plays on your model at once.', 'Нажмите на клип — он сразу проиграется на вашей модели.'],
+  lib_count: ['{n} clips', 'Клипов: {n}'], lib_head: ['Head tilt', 'Наклон головы'], lib_elbows: ['Elbows', 'Локти'],
+  lib_speed: ['Speed', 'Скорость'], lib_mirror: ['Mirror', 'Зеркало'], lib_reset: ['Reset', 'Сбросить'],
+  lib_add: ['Add to the model', 'Добавить в модель'], lib_added: ['Added: it is now in the downloads', 'Добавлено: клип попадёт в скачивание'],
+  lib_owner: ['Only the owner of the task can add clips to the model.', 'Добавлять клипы в модель может только владелец задачи.'],
+  lib_err: ['Could not load the clip, try again', 'Не удалось загрузить клип, повторите'],
   save_err: ['Could not save, try again', 'Не удалось сохранить, повторите'],
 };
 const tr = (k, vars) => {
@@ -84,7 +92,7 @@ const fmtN = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${Math.
 // ------------------------------------------------------------------ viewer
 const viewer = createViewer($('t4-view'));
 window.__t4viewer = viewer;                              // for support and lab checks from the console
-let modelKey = '', modelBusy = false, lastState = null, manifest = null;
+let loadingKey = '', modelKey = '', modelBusy = false, lastState = null, manifest = null;
 
 viewer.on('model', (info) => {
   $('t4-stats').textContent = tr('stats', { v: fmtN(info.verts), t: fmtN(info.tris), b: String(info.bones) });
@@ -100,6 +108,12 @@ viewer.on('model', (info) => {
       b.className = 't4-chipbtn'; b.dataset.clip = c.name; b.textContent = c.name.replace(/_/g, ' ');
       b.onclick = () => { viewer.skip(); viewer.playClip(c.name); };
       box.appendChild(b);
+    }
+    if (libRun()) {                                       // the animation library (2026-11-19)
+      const lb = document.createElement('button');
+      lb.className = 't4-chipbtn t4-libbtn'; lb.id = 't4-lib'; lb.textContent = `＋ ${tr('lib_btn')}`;
+      lb.onclick = () => { viewer.skip(); openDrawer('lib'); };
+      box.appendChild(lb);
     }
   }
   $('t4-dock').hidden = false;
@@ -169,6 +183,7 @@ async function showModel(v, finished, stamp) {
       const fa = doc && (doc.forward_axis || (doc.body && doc.body.forward_axis));   // rig.json keeps it at the top level
       if (fa) viewer.setFront(String(fa));
     }
+    loadingKey = m.key;
     await viewer.load(m.url, { rigged: m.rigged, intro, onProgress: (f) => {
       bar.firstElementChild.style.width = `${Math.round(4 + f * 96)}%`;
       if (finished) setStatus('work', tr('loading'), `${Math.round(f * 100)}%`, null);
@@ -260,8 +275,8 @@ async function loadManifest() {
 }
 function openDrawer(mode) {
   drawerOpen = true;
-  drawerMode = mode === 'own' ? 'own' : 'dl';
-  $('t4-drawer-title').textContent = tr(drawerMode === 'own' ? 'own_title' : 'dl_title');
+  drawerMode = mode === 'own' ? 'own' : mode === 'lib' ? 'lib' : 'dl';
+  $('t4-drawer-title').textContent = tr(drawerMode === 'own' ? 'own_title' : drawerMode === 'lib' ? 'lib_title' : 'dl_title');
   $('t4-drawer').hidden = false;
   document.body.classList.add('t4-drawer-open');
   renderDrawer();
@@ -409,6 +424,7 @@ function renderDrawer() {
   body.innerHTML = '';
   if (!manifest) { body.append(el('p', { class: 't4-muted' }, '…')); return; }
   if (drawerMode === 'own') { renderOwn(body); return; }
+  if (drawerMode === 'lib') { renderLib(body); return; }
   if (!manifest.available && manifest.legacy_url) {       // a task of the old pipeline: its files are on the classic page
     body.append(el('a', { class: 't4-btn primary wide', href: manifest.legacy_url, onclick: () => funnel('download_click', { props: { target: 'classic' } }) }, tr('dl_classic')));
     return;
@@ -432,6 +448,116 @@ function renderDrawer() {
   if (!access.allowed) body.append(paywall(access, manifest.plan || {}));
   else if (manifest.exporter && !manifest.exporter.online) body.append(el('p', { class: 't4-muted' }, tr('dl_offline')));
   if (job) showJob(job.view);
+}
+// ------------------------------------------------------------------ animation library (2026-11-19)
+// Server: GET /api/mt/runs/<run>/animpick?q&tag&lang (the clips this rig can play), .../<clip>/preview.json?k&<options>
+// (the clip retargeted onto this rig, built on request), GET / POST /api/mt/runs/<run>/clips (the owner adds a clip).
+const lib = { run: '', q: '', tag: '', doc: null, clip: null, busy: 0, canEdit: null, timer: 0,
+  opts: { head_pitch_deg: 0, elbows_deg: 0, speed: 1, mirror: false } };
+function libRun() { const k = String(loadingKey || modelKey || ''), r = k.split(':')[0]; return RUN.test(r) && /:rig:/.test(k) ? r : ''; }
+function libQuery() {
+  const o = lib.opts, p = [];
+  if (o.head_pitch_deg) p.push(`head_pitch_deg=${o.head_pitch_deg}`);
+  if (o.elbows_deg) p.push(`elbows_deg=${o.elbows_deg}`);
+  if (o.speed !== 1) p.push(`speed=${o.speed}`);
+  if (o.mirror) p.push('mirror=1');
+  return p.join('&');
+}
+async function libLoad() {
+  const run = libRun();
+  if (!run) return;
+  if (lib.run !== run) { lib.run = run; lib.doc = null; lib.clip = null; lib.canEdit = null; }
+  const my = ++lib.busy;
+  const qs = `lang=${RU ? 'ru' : 'en'}&limit=600&q=${encodeURIComponent(lib.q)}&tag=${encodeURIComponent(lib.tag)}`;
+  const r = await api(`/api/mt/runs/${run}/animpick?${qs}`);
+  if (my !== lib.busy) return;
+  if (r.ok && r.body) { lib.doc = r.body; if (drawerOpen && drawerMode === 'lib') renderLibList(); }
+  if (lib.canEdit === null) {
+    const c = await api(`/api/mt/runs/${run}/clips`);
+    lib.canEdit = !!(c.ok && c.body && c.body.can_edit);
+    if (drawerOpen && drawerMode === 'lib') renderLibTools();
+  }
+}
+async function libPlay(item) {
+  if (!item) return;
+  lib.clip = item;
+  renderLibList(); renderLibTools();
+  const q = libQuery();
+  const url = `/api/mt/runs/${lib.run}/${item.preview}${q ? `&${q}` : ''}`;
+  const my = ++lib.busy;
+  const r = await fetch(url, { credentials: 'same-origin' }).then(async (x) => ({ ok: x.ok, status: x.status, body: await x.json().catch(() => null) })).catch(() => ({ ok: false, status: 0, body: null }));
+  if (my !== lib.busy) return;
+  if (r.status === 409) { await libLoad(); const again = lib.doc && lib.doc.items.find((x) => x.id === item.id); if (again && again.preview !== item.preview) libPlay(again); return; }
+  if (!r.ok || !r.body) { toast(tr('lib_err')); return; }
+  viewer.previewClip(r.body);
+}
+function renderLibList() {
+  const box = $('t4-lib-list');
+  if (!box) return;
+  box.innerHTML = '';
+  const d = lib.doc;
+  const tags = $('t4-lib-tags');
+  if (tags && d) {
+    tags.innerHTML = '';
+    for (const t of d.tags || []) {
+      if (!t.count) continue;
+      const on = (lib.tag || 'all') === t.id;
+      tags.append(el('button', { class: `t4-tag${on ? ' on' : ''}`, type: 'button', onclick: () => { lib.tag = t.id === 'all' ? '' : t.id; libLoad(); } }, `${t.label} ${t.count}`));
+    }
+  }
+  if (!d) { box.append(el('p', { class: 't4-muted' }, '…')); return; }
+  if (!d.items.length) { box.append(el('p', { class: 't4-muted' }, tr('lib_empty'))); return; }
+  for (const it of d.items) {
+    const on = lib.clip && lib.clip.id === it.id;
+    box.append(el('button', { class: `t4-libitem${on ? ' on' : ''}`, type: 'button', onclick: () => libPlay(it) },
+      el('b', {}, it.label || it.name), el('span', {}, `${Number(it.duration).toFixed(1)}s`)));
+  }
+}
+function libSlider(key, label, min, max, step, fmt) {
+  const out = el('span', {}, fmt(lib.opts[key]));
+  const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(lib.opts[key]) });
+  input.oninput = () => {
+    lib.opts[key] = Number(input.value); out.textContent = fmt(lib.opts[key]);
+    clearTimeout(lib.timer);
+    lib.timer = setTimeout(() => libPlay(lib.clip), 220);
+  };
+  return el('label', { class: 't4-slider' }, el('i', {}, label), input, out);
+}
+function renderLibTools() {
+  const box = $('t4-lib-tools');
+  if (!box) return;
+  box.innerHTML = '';
+  if (!lib.clip) { box.append(el('p', { class: 't4-muted' }, tr('lib_hint'))); return; }
+  const deg = (x) => `${x > 0 ? '+' : ''}${x}°`;
+  box.append(el('b', { class: 't4-libname' }, lib.clip.label || lib.clip.name));
+  if (lib.doc && lib.doc.category === 'humanoid') {
+    box.append(libSlider('head_pitch_deg', tr('lib_head'), -30, 30, 1, deg), libSlider('elbows_deg', tr('lib_elbows'), -30, 30, 1, deg));
+  }
+  box.append(libSlider('speed', tr('lib_speed'), 0.5, 2, 0.05, (x) => `×${x.toFixed(2)}`));
+  const mir = el('input', { type: 'checkbox', checked: lib.opts.mirror });
+  mir.onchange = () => { lib.opts.mirror = mir.checked; libPlay(lib.clip); };
+  const reset = el('button', { class: 't4-btn', type: 'button', onclick: () => { lib.opts = { head_pitch_deg: 0, elbows_deg: 0, speed: 1, mirror: false }; renderLibTools(); libPlay(lib.clip); } }, tr('lib_reset'));
+  box.append(el('div', { class: 't4-opts' }, el('label', {}, mir, ` ${tr('lib_mirror')}`), reset));
+  if (lib.canEdit) {
+    box.append(el('button', { class: 't4-btn primary wide', type: 'button', onclick: async (e) => {
+      const btn = e.currentTarget; btn.disabled = true;
+      const o = {};
+      for (const [k, v] of Object.entries(lib.opts)) if (v !== (k === 'speed' ? 1 : k === 'mirror' ? false : 0)) o[k] = v;
+      const r = await api(`/api/mt/runs/${lib.run}/clips`, { method: 'POST', body: JSON.stringify({ add: [lib.clip.id], options: o }) });
+      btn.disabled = false;
+      toast(r.ok ? tr('lib_added') : ((r.body && r.body.detail && (r.body.detail.message_string || r.body.detail.error_string)) || tr('save_err')));
+      if (r.ok) poll();
+    } }, tr('lib_add')));
+  } else if (lib.canEdit === false) box.append(el('p', { class: 't4-muted t4-hint' }, tr('lib_owner')));
+}
+function renderLib(body) {
+  const search = el('input', { class: 't4-search', type: 'search', placeholder: tr('lib_search'), value: lib.q, autocomplete: 'off' });
+  let st = 0;
+  search.oninput = () => { lib.q = search.value.trim(); clearTimeout(st); st = setTimeout(libLoad, 180); };
+  body.append(search, el('div', { class: 't4-tags', id: 't4-lib-tags' }), el('div', { class: 't4-liblist', id: 't4-lib-list' }), el('div', { class: 't4-libtools', id: 't4-lib-tools' }));
+  renderLibList(); renderLibTools();
+  if (!lib.doc || lib.run !== libRun()) libLoad();
+  setTimeout(() => search.focus(), 30);
 }
 function showJob(view) {
   const box = $('t4-job');

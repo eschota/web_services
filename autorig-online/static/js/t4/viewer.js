@@ -5,10 +5,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const INTERNAL_CLIPS = new Set(['rig_check']);
 const VOXEL_RES = 46;            // cells along the model's longest side
 const MAX_SAMPLES = 260000;      // vertices looked at when voxelizing
+const CREASE = 40 * Math.PI / 180;   // a file without normals: edges softer than this are smoothed
 
 const boneColor = (i, out = new THREE.Color()) => out.setHSL((i * 0.61803398875 + 0.07) % 1, 0.78, 0.52);
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -209,10 +211,76 @@ export function createViewer(host) {
   const weightsMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.0 });
   const dots = dotTexture();
 
+  // ---------------------------------------------------------------- looks (2026-11-16): one click = a shader + a light
+  // Every material of the model gets one chunk before its output; the uniforms are shared, so a look changes without
+  // a recompile. uT4Mix blends the PBR result with the texture's own colour under a half-Lambert of the key light
+  // (uT4Amb = how little the light matters, uT4Steps = two bands); the rim is a Fresnel term biased to a screen
+  // direction (above-left), added last.
+  const lookU = {
+    uT4Mix: { value: 0 }, uT4Amb: { value: 0 }, uT4Steps: { value: 0 }, uT4Spec: { value: 1 }, uT4Self: { value: 0 },
+    uT4Rim: { value: 0.3 }, uT4RimPow: { value: 3 }, uT4RimBias: { value: 0.45 }, uT4RimCol: { value: new THREE.Color(0xcfe0ff) },
+    uT4RimDir: { value: new THREE.Vector3(-0.55, 0.75, 0.35).normalize() }, uT4KeyDir: { value: new THREE.Vector3(0.4, 0.8, 0.45).normalize() },
+  };
+  const LOOKS = {
+    studio: { mix: 0, amb: 0, steps: 0, spec: 1, self: 0, rim: 0.3, rimPow: 3.0, rimBias: 0.45, rimCol: 0xcfe0ff, key: 2.4, keyCol: 0xfff2e2, back: 1.1, fill: 0.35, env: 0.85, tone: true, shadow: 0.42, bg: null },
+    // 2026-11-16, the customer on the five looks: «между 3 и 4» - between Toon and Flat: the texture's own colour, a fifth
+    // of it left to the light, the shadow's edge half soft, a light rim
+    game: { mix: 1, amb: 0.8, steps: 0.5, spec: 0, self: 0, rim: 0.32, rimPow: 3.0, rimBias: 0.7, rimCol: 0xffffff, key: 2.4, keyCol: 0xfff2e2, back: 1.1, fill: 0.35, env: 0.85, tone: false, shadow: 0.36, bg: null },
+    toon: { mix: 1, amb: 0.58, steps: 1, spec: 0, self: 0, rim: 0.6, rimPow: 3.6, rimBias: 0.65, rimCol: 0xffffff, key: 2.4, keyCol: 0xfff2e2, back: 1.1, fill: 0.35, env: 0.85, tone: false, shadow: 0.42, bg: null },
+    flat: { mix: 1, amb: 1, steps: 0, spec: 0, self: 0, rim: 0, rimPow: 3, rimBias: 0, rimCol: 0xffffff, key: 2.4, keyCol: 0xfff2e2, back: 1.1, fill: 0.35, env: 0.85, tone: false, shadow: 0.3, bg: null },
+    night: { mix: 0, amb: 0, steps: 0, spec: 0.6, self: 0.2, rim: 0.85, rimPow: 2.6, rimBias: 0.7, rimCol: 0x7fb0ff, key: 0.45, keyCol: 0x9db7ff, back: 1.4, fill: 0.05, env: 0.1, tone: true, shadow: 0.25, bg: 0x05070c },
+  };
+  const LOOK_DECL = 'uniform float uT4Mix, uT4Amb, uT4Steps, uT4Spec, uT4Self, uT4Rim, uT4RimPow, uT4RimBias;\nuniform vec3 uT4RimCol, uT4RimDir, uT4KeyDir;\n';
+  const LOOK_CHUNK = `
+  {
+    vec3 t4n = normalize( normal );
+    vec3 t4v = normalize( vViewPosition );
+    outgoingLight -= ( reflectedLight.directSpecular + reflectedLight.indirectSpecular ) * ( 1.0 - uT4Spec );
+    float t4nl = dot( t4n, uT4KeyDir ) * 0.5 + 0.5;
+    float t4band = mix( t4nl, smoothstep( 0.47, 0.53, t4nl ), uT4Steps );
+    vec3 t4own = diffuseColor.rgb * ( uT4Amb + ( 1.0 - uT4Amb ) * t4band );
+    outgoingLight = mix( outgoingLight, t4own, uT4Mix ) + diffuseColor.rgb * uT4Self;
+    float t4f = pow( 1.0 - clamp( dot( t4n, t4v ), 0.0, 1.0 ), uT4RimPow );
+    float t4d = mix( 1.0, clamp( dot( t4n, uT4RimDir ) * 0.5 + 0.5, 0.0, 1.0 ), uT4RimBias );
+    outgoingLight += uT4RimCol * ( uT4Rim * t4f * t4d );
+  }
+`;
+  function lookPatch(m) {
+    if (!m || !m.isMeshStandardMaterial || m.userData.t4look) return;
+    m.userData.t4look = true;
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      if (prev) prev(sh, r);
+      Object.assign(sh.uniforms, lookU);
+      sh.fragmentShader = LOOK_DECL + sh.fragmentShader.replace('#include <opaque_fragment>', `${LOOK_CHUNK}\n#include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => 't4look1';
+    m.needsUpdate = true;
+  }
+  function lookTick() {                                   // the key light's direction in the camera's frame
+    lookU.uT4KeyDir.value.copy(key.position).sub(key.target.position).normalize().transformDirection(camera.matrixWorldInverse);
+  }
+  function setLook(name) {
+    const L = LOOKS[name];
+    if (!L) return false;
+    st.look = name;
+    lookU.uT4Mix.value = L.mix; lookU.uT4Amb.value = L.amb; lookU.uT4Steps.value = L.steps; lookU.uT4Spec.value = L.spec;
+    lookU.uT4Self.value = L.self; lookU.uT4Rim.value = L.rim; lookU.uT4RimPow.value = L.rimPow; lookU.uT4RimBias.value = L.rimBias;
+    lookU.uT4RimCol.value.set(L.rimCol);
+    key.intensity = L.key; key.color.set(L.keyCol); rim.intensity = L.back; fill.intensity = L.fill;
+    scene.environmentIntensity = L.env;
+    renderer.toneMapping = L.tone ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    ground.material.opacity = L.shadow;
+    st.lookBg = L.bg == null ? null : new THREE.Color(L.bg);
+    if (!st.capture) scene.background = st.lookBg;
+    st.dirty = true;
+    return true;
+  }
+
   const st = {
     token: 0, abort: null, root: null, meshes: [], bones: [], mixer: null, clips: [], action: null, clipName: null,
     paused: false, mode: 'pbr', showBones: false, front: '+z', box: new THREE.Box3(), radius: 1, userMoved: false,
-    vox: null, skel: null, fx: null, dirty: true, rigged: false, listeners: {},
+    vox: null, skel: null, fx: null, dirty: true, rigged: false, listeners: {}, look: 'studio', lookBg: null,
   };
   controls.addEventListener('start', () => { st.userMoved = true; controls.autoRotate = false; });
   controls.addEventListener('change', () => { st.dirty = true; });
@@ -271,9 +339,15 @@ export function createViewer(host) {
       const fitW = (Math.max(size.x, size.z) / 2) / Math.tan(fov / 2) / Math.max(camera.aspect, 0.4);
       const dist = Math.max(fitH, fitW) * 1.28 + Math.max(size.x, size.z) / 2;
       const yaw = { '+z': 0, '-z': Math.PI, '+x': Math.PI / 2, '-x': -Math.PI / 2 }[st.front] || 0;   // face the model's front
-      const dir = new THREE.Vector3(0.52, 0.22, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).normalize();
+      let dir = new THREE.Vector3(0.52, 0.22, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).normalize();
+      let dist0 = dist;
+      if (st.face) {                                      // a head: close on the face, nearly from the front
+        dir = new THREE.Vector3(0.22, 0.04, 1).normalize();
+        dist0 = Math.max((2.6 * st.face.ipd) / Math.tan(fov / 2), (2.1 * st.face.ipd) / Math.tan(fov / 2) / Math.max(camera.aspect, 0.4));
+        center.copy(st.face.center);
+      }
       controls.target.copy(center);
-      camera.position.copy(center).addScaledVector(dir, dist);
+      camera.position.copy(center).addScaledVector(dir, dist0);
       camera.near = dist / 200; camera.far = dist * 40;
       camera.updateProjectionMatrix();
       controls.minDistance = r * 0.15; controls.maxDistance = dist * 6;
@@ -494,6 +568,39 @@ export function createViewer(host) {
     st.action = next; st.clipName = name; st.paused = false; st.mixer.timeScale = 1;
     emit('clip', { name, paused: false });
   }
+  // library preview (2026-11-19): a clip of the picker played on this rig without a reload
+  function boneByName(name) {
+    const safe = THREE.PropertyBinding.sanitizeNodeName(name);
+    return st.bones.find((b) => (b.userData && b.userData.name) === name || b.name === name || b.name === safe);
+  }
+  function previewClip(doc) {
+    if (!st.root || !doc || !doc.times || !doc.rot) return null;
+    const times = Float32Array.from(doc.times), tracks = [];
+    for (const [bn, vals] of Object.entries(doc.rot)) {
+      const b = boneByName(bn);
+      if (b && vals.length === times.length * 4) tracks.push(new THREE.QuaternionKeyframeTrack(`${b.uuid}.quaternion`, times, Float32Array.from(vals)));
+    }
+    for (const [bn, vals] of Object.entries(doc.pos || {})) {
+      const b = boneByName(bn);
+      if (b && vals.length === times.length * 3) tracks.push(new THREE.VectorKeyframeTrack(`${b.uuid}.position`, times, Float32Array.from(vals)));
+    }
+    if (!tracks.length) return null;
+    const name = String(doc.name || doc.id);
+    const clip = new THREE.AnimationClip(name, Number(doc.duration) || -1, tracks);
+    if (!st.mixer) st.mixer = new THREE.AnimationMixer(st.root);
+    const i = st.clips.findIndex((c) => c.name === name);
+    let at = 0;
+    if (i >= 0) {
+      if (st.action && st.action.getClip() === st.clips[i]) { at = st.action.time; st.action.stop(); st.action = null; }
+      st.mixer.uncacheClip(st.clips[i]);
+      st.clips[i] = clip;
+    } else st.clips.push(clip);
+    stopFx(false);
+    playClip(name);
+    if (at > 0 && st.action && at < clip.duration) st.action.time = at;
+    st.dirty = true;
+    return name;
+  }
   function startDefaultClip() {
     if (!st.clips.length || st.action) return;
     const pick = st.clips.find((c) => /idle/i.test(c.name)) || st.clips.find((c) => /walk/i.test(c.name)) || st.clips[0];
@@ -521,6 +628,7 @@ export function createViewer(host) {
       if (o.isSkinnedMesh) { o.frustumCulled = false; o.skeleton.bones.forEach((b) => bones.add(b)); }
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       o.userData.t4mats = mats;
+      for (const m of mats) lookPatch(m);
       for (const m of mats) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) if (m[k]) m[k].anisotropy = maxAniso;
       for (const m of mats) {                               // a texture the file only points at (a path on the author's
         const as = gltf.parser.associations.get(m);         // disk) never loads: show the shape in neutral grey, not black
@@ -539,12 +647,32 @@ export function createViewer(host) {
       }
       verts += o.geometry.attributes.position.count;
       tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+      if (!o.geometry.attributes.normal) {
+        // The file has no normals (2026-11-16, the cow 4f11df96: an FBX without smoothing data; owner: «у каждого
+        // полигона видны треугольники»): the loader then shades every face flat. Normals are built here - smooth
+        // across every edge softer than CREASE, hard edges stay hard - by position, so a UV seam does not show.
+        const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+        try {
+          o.geometry.computeBoundingBox();
+          const size = o.geometry.boundingBox.getSize(new THREE.Vector3()).length();
+          if (n <= 400000 && size > 0.05) { const g2 = toCreasedNormals(o.geometry, CREASE); if (g2 !== o.geometry) { o.geometry.dispose(); o.geometry = g2; } }
+          else o.geometry.computeVertexNormals();
+        } catch (e) { try { o.geometry.computeVertexNormals(); } catch (e2) { /* flat stays */ } }
+        if (o.geometry.attributes.normal) for (const m of mats) if (m.flatShading) { m.flatShading = false; m.needsUpdate = true; }
+      }
     });
     st.bones = [...bones];
     root.updateMatrixWorld(true);
     for (const m of st.meshes) if (m.isSkinnedMesh) m.skeleton.update();
     modelBox(st.meshes, st.box);
     if (st.box.isEmpty()) st.box.set(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 2, 1));
+    st.face = null;                                       // a face rig (eye and lid bones): the camera frames the face
+    const eyeL = root.getObjectByName('Eye_L'), eyeR = root.getObjectByName('Eye_R');
+    if (eyeL && eyeR && root.getObjectByName('LidUp_L')) {
+      const a = eyeL.getWorldPosition(new THREE.Vector3()), b = eyeR.getWorldPosition(new THREE.Vector3());
+      const ipd = a.distanceTo(b);
+      if (ipd > 1e-6) st.face = { center: a.add(b).multiplyScalar(0.5).add(new THREE.Vector3(0, -0.55 * ipd, 0)), ipd };
+    }
     fit(false);
     st.clips = (gltf.animations || []).filter((c) => !INTERNAL_CLIPS.has(c.name));
     st.mixer = st.clips.length ? new THREE.AnimationMixer(root) : null;
@@ -555,6 +683,7 @@ export function createViewer(host) {
     emit('model', info);
     if (!rigged) startScan();
     else if (intro === 'none') { setBonesVisible(st.showBones); startDefaultClip(); }
+    else if (st.face) { setBonesVisible(st.showBones); startDefaultClip(); }   // a face close-up: no voxel build
     else startBuild(intro === 'fast');
     controls.autoRotate = !rigged && !st.userMoved;
     st.dirty = true;
@@ -586,6 +715,7 @@ export function createViewer(host) {
     st.dirty = false;
     scene.updateMatrixWorld();
     updateSkeleton();
+    lookTick();
     renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);
@@ -594,7 +724,7 @@ export function createViewer(host) {
   // One deterministic frame: the clip time and the camera orbit are set per call, so a slow GPU never drops a frame
   // and a clip of n loops closes on itself. Returns a JPEG data URL of w x h.
   let capOut = null;
-  function shot({ time = 0, yaw = 0, pitch = 9, w = 1080, h = 1920, clip = null, quality = 0.9, label = '', labelScale = 1, labelTop = false } = {}) {
+  function shot({ time = 0, yaw = 0, pitch = 9, w = 1080, h = 1920, clip = null, quality = 0.9, label = '', labelScale = 1, labelTop = false, face = true } = {}) {
     if (!st.root) return null;
     if (!st.capture) {
       st.capture = true;
@@ -652,7 +782,16 @@ export function createViewer(host) {
     const wide = Math.hypot(size.x, size.z);              // the model turns under the orbit: its diagonal must fit
     const fitH = ((size.y / 2) / Math.tan(fov / 2)) * 1.24;
     const fitW = ((wide / 2) / Math.tan(fov / 2) / camera.aspect) * 1.1;
-    const dist = Math.max(fitH, fitW) + wide / 4;
+    let dist = Math.max(fitH, fitW) + wide / 4;
+    if (st.face && face) {                                // a face rig: the frame is the face, not the bust
+      const f = st.face;
+      center.copy(f.center);
+      dist = Math.max((1.62 * f.ipd) / Math.tan(fov / 2), (1.4 * f.ipd) / Math.tan(fov / 2) / camera.aspect) * 1.06;
+      if (face === 'eyes') {                              // review: the two eyes fill the frame
+        center.y += 0.55 * f.ipd;
+        dist = Math.max((0.5 * f.ipd) / Math.tan(fov / 2), (1.05 * f.ipd) / Math.tan(fov / 2) / camera.aspect);
+      }
+    }
     const front = { '+z': 0, '-z': Math.PI, '+x': Math.PI / 2, '-x': -Math.PI / 2 }[st.front] || 0;
     const a = front + (yaw * Math.PI) / 180, p = (pitch * Math.PI) / 180;
     camera.position.set(center.x + Math.sin(a) * Math.cos(p) * dist, center.y + Math.sin(p) * dist,
@@ -662,6 +801,7 @@ export function createViewer(host) {
     camera.lookAt(center);
     scene.updateMatrixWorld();
     updateSkeleton();
+    lookTick();
     renderer.render(scene, camera);
     const g = capOut.getContext('2d');
     g.drawImage(renderer.domElement, 0, 0, w, h);
@@ -681,8 +821,12 @@ export function createViewer(host) {
     get clips() { return st.clips.map((c) => ({ name: c.name, duration: c.duration })); },
     on(name, fn) { st.listeners[name] = fn; },
     playClip,
+    previewClip,
     togglePause() { setPaused(!st.paused); },
     setMode(mode) { if (['pbr', 'clay', 'weights'].includes(mode)) { st.mode = mode; applyMode(); } },
+    setLook,
+    get look() { return st.look; },
+    get looks() { return Object.keys(LOOKS); },
     setBones(on) { st.showBones = !!on; if (!st.fx || st.fx.kind !== 'build') setBonesVisible(st.showBones); },
     replay() { if (st.root && st.rigged) { stopFx(true); if (st.action) { st.action.stop(); st.action = null; st.mixer.stopAllAction(); } startBuild(false); } },
     skip() { if (st.fx && st.fx.kind === 'build') stopFx(false); },
@@ -696,5 +840,6 @@ export function createViewer(host) {
         roots: st.root ? st.root.children.map((c) => [c.name, r(c.position), c.quaternion.toArray().map((x) => Math.round(x * 1000) / 1000)]) : [] };
     },
     get hasModel() { return !!st.root; },
+    get isFace() { return !!st.face; },
   };
 }

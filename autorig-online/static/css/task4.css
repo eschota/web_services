@@ -131,3 +131,24 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   .t4-clips, .t4-modes { justify-content: flex-start; }
 }
 @media (max-width: 480px) { .t4-title { opacity: 0; } }   /* no room for a readable title beside the buttons */
+
+/* the animation library panel (2026-11-19) */
+.t4-libbtn { color: var(--acc); }
+.t4-search { width: 100%; box-sizing: border-box; height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line); background: rgba(255, 255, 255, .05); color: var(--txt); font: inherit; outline: none; }
+.t4-search:focus { border-color: var(--acc); }
+.t4-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.t4-tag { height: 24px; padding: 0 8px; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: var(--dim); font: inherit; font-size: 12px; cursor: pointer; }
+.t4-tag.on { background: var(--acc); border-color: var(--acc); color: var(--acc-ink); }
+.t4-liblist { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; max-height: 38vh; overflow-y: auto; padding-right: 2px; }
+.t4-libitem { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border-radius: 9px; border: 1px solid var(--line); background: rgba(255, 255, 255, .03); color: var(--txt); font: inherit; font-size: 11px; cursor: pointer; text-align: left; min-width: 0; }
+.t4-libitem:hover { border-color: rgba(255, 255, 255, .25); }
+.t4-libitem.on { border-color: var(--acc); background: rgba(124, 242, 201, .1); }
+.t4-libitem img { width: 100%; aspect-ratio: 1; border-radius: 6px; background: rgba(0, 0, 0, .25); }
+.t4-libitem b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t4-libitem span { color: var(--dim); }
+.t4-libtools { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.t4-libname { font-size: 13px; }
+.t4-slider { display: grid; grid-template-columns: 96px 1fr 44px; align-items: center; gap: 8px; color: var(--dim); font-size: 12px; }
+.t4-slider i { font-style: normal; }
+.t4-slider span { text-align: right; font-variant-numeric: tabular-nums; color: var(--txt); }
+.t4-slider input { width: 100%; accent-color: var(--acc); }
