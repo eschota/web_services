@@ -1,0 +1,7 @@
+{
+  "_note": "Example. Live list: /srv/autorig/live/config/site-bans.json (server only, never in Git). Read by backend/site_bans.py on change, no restart.",
+  "emails": [],
+  "ips": [],
+  "visitor_ids": [],
+  "anon_ids": []
+}

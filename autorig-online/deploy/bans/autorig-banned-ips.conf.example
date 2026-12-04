@@ -1,0 +1,4 @@
+# Banned visitors (owner order 2026-12-04)
+# Live copy: /etc/nginx/snippets/autorig-banned-ips.conf, included in the autorig.online and www 443 server blocks.
+# The real list stays on the server only (no visitor IPs in this public repo). Format:
+# deny 203.0.113.7;

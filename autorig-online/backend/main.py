@@ -1389,6 +1389,9 @@ app.add_middleware(CivitaiMediaMiddleware)
 # admins (task_privacy.py; nginx checks the files it serves itself through the same module's gate).
 from task_privacy import PrivacyMiddleware
 app.add_middleware(PrivacyMiddleware)
+# Banned visitors (owner 2026-12-04): IP / email / visitor ids from /srv/autorig/live/config/site-bans.json.
+from site_bans import SiteBanMiddleware
+app.add_middleware(SiteBanMiddleware)
 app.include_router(civitai_media_router)
 # Search node: popular / random Civitai media (ai_civitai_search.py, 2026-09-28).
 from ai_civitai_search import router as civitai_search_router
@@ -2885,6 +2888,10 @@ async def auth_callback(
     email = user_info.get("email")
     if not email:
         return RedirectResponse(url="/?error=no_email")
+    import site_bans as _site_bans  # owner 2026-12-04: banned accounts never get a session
+    if _site_bans.is_banned_email(email):
+        print(f"[site_bans] sign-in refused for a banned account")
+        return RedirectResponse(url="/?error=access_denied")
     
     # Get anon session for credit transfer
     anon_id = request.cookies.get(ANON_COOKIE)
