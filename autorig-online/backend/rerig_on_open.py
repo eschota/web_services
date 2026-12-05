@@ -11,6 +11,10 @@
 * Never for: crawlers and link previews (user agent), a task still in progress, an adult task on the SFW site
   (site_mode.hides), more than PER_IP new requests an hour from one address or GLOBAL_PER_HOUR in all, a backlog
   of MAX_QUEUED. A failed task gets its chance too.
+* Owner 2026-11-15 (/dev, after a version bump filled the queue with old tasks): «не надо старые перериговать все.
+  только новые» - on open only a NEW task is re-rigged: created at most AUTORIG_RERIG_ON_OPEN_MAX_AGE_H hours ago
+  (default 24; 0 = never on open; negative = no limit, as before). The page's «re-rig with the new pipeline» button
+  is a person's own request and stays for every task.
 GET /api/task/{id}/rig-version answers the same facts without starting anything.
 """
 from __future__ import annotations
@@ -42,6 +46,26 @@ BUTTON_PER_IP = int(os.getenv("AUTORIG_RERIG_BUTTON_PER_IP_HOUR", "6"))
 _task_cache: dict[str, tuple[float, Optional[str], Optional[str]]] = {}
 _ip_hits: dict[str, list[float]] = {}
 _all_hits: list[float] = []
+MAX_AGE_H = float(os.getenv("AUTORIG_RERIG_ON_OPEN_MAX_AGE_H", "24"))    # only new tasks are re-rigged on open
+# 2026-11-15: v3.2026-11-15.2 -> .3 -> .4 changed FACE rigs and the page's light copy only. A body rig of .2 / .3 is
+# what the current pipeline builds: opening it queues nothing (the queue was short of memory and the page said
+# «Улучшаем риг · в очереди» to fresh customers for an hour). Keyed by the CURRENT version, so the next bump ends it.
+SAME_RIG = {"v3.2026-11-15.4": ("v3.2026-11-15.2", "v3.2026-11-15.3")}
+_task_plan: dict[str, Optional[str]] = {}
+
+
+def _age_hours(task: Any) -> Optional[float]:
+    """Hours since the task was created (its created_at is naive UTC); None when unknown."""
+    created = getattr(task, "created_at", None)
+    try:
+        if created is None:
+            return None
+        from datetime import datetime, timezone
+        if getattr(created, "tzinfo", None) is not None:
+            created = created.astimezone(timezone.utc).replace(tzinfo=None)
+        return (datetime.utcnow() - created).total_seconds() / 3600.0
+    except Exception:                                    # noqa: BLE001 - unknown age: treated as old
+        return None
 
 
 def current_version() -> Optional[str]:
@@ -125,6 +149,7 @@ def task_version(task: Any) -> tuple[Optional[str], Optional[str], str]:
         if kind == "v3" or doc.get("source") in ("fast-v3", "v3-rerig"):
             ver = str(doc.get("rig_version") or "") or None
             _task_sha[tid] = str(doc.get("rig_path_sha") or "") or None
+            _task_plan[tid] = str(doc.get("body_plan") or "") or None
     _task_cache[tid] = (time.time(), ver, run)
     return ver, run, kind
 
@@ -279,6 +304,14 @@ def state(task: Any, request: Any = None, *, trigger: bool = True) -> dict:
     if status in ("created", "processing"):
         out["rerig"] = {"state": "not_now", "why": "the task is still being processed"}
         return out
+    if ver in SAME_RIG.get(cur, ()) and (_task_plan.get(str(task.id)) or "face") != "face":
+        out["rerig"] = {"state": "same_rig"}             # the re-rig would build the same body rig again
+        return out
+    if MAX_AGE_H >= 0:                                   # owner 2026-11-15: old tasks are not re-rigged on open
+        age = _age_hours(task)
+        if age is None or age > MAX_AGE_H:
+            out["rerig"] = {"state": "not_for_old_tasks"}
+            return out
     if request is not None and is_bot(request):
         out["rerig"] = {"state": "not_for_bots"}
         return out

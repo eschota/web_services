@@ -77,6 +77,10 @@ _DETECT: Dict[str, "asyncio.Task"] = {}          # task id -> the running Vision
 _BG: set = set()                                 # strong references to the background tasks
 
 
+# 2026-11-16: how long a task whose full model failed waits for its fast preview before it fails for good
+FAST_AFTER_FAIL_SECONDS = float(os.getenv("AUTORIG_PICTURE_FAST_AFTER_FAIL", "7200"))
+
+
 def rig_all() -> bool:
     """V3 rigs any pose: every generated character is rigged (AUTORIG_GENERATION_RIG_ALL=off: the old verdict)."""
     return os.getenv("AUTORIG_GENERATION_RIG_ALL", "on").strip().lower() not in ("off", "0", "false", "no")
@@ -517,6 +521,7 @@ async def _advance_generation(db, task: Task, meta: Dict[str, Any]) -> None:
     from config import is_admin_email
     from v3_intake import route_enabled
 
+    tid = str(task.id)                          # read before any commit / rollback can expire the row
     v3_route = route_enabled("generation", is_admin=task.owner_type == "user" and is_admin_email(task.owner_id),
                              explicit=bool(meta.get("v3")))
 
@@ -560,6 +565,51 @@ async def _advance_generation(db, task: Task, meta: Dict[str, Any]) -> None:
     if not glb_url and stage != "failed" and await _canon_redispatch(db, task, meta, job):
         return
 
+    if stage == "failed" and job_id.startswith("tripo:") and not meta.get("tripo_fallback"):
+        # 2026-10-26: Tripo refuses some pictures after accepting them (content policy on an adult character): the
+        # owner's task then goes to the farm's Hunyuan once instead of failing (the start-time refusal already did).
+        try:
+            import picture_isolate
+            from config import APP_URL
+
+            _tok = picture_isolate.token_of(str(task.input_url))
+            _img = (f"{APP_URL}/u/{_tok}/cutout.png" if _tok and picture_isolate.cutout_ready(_tok)
+                    else str(task.input_url))
+            new_job = await render_prompting.start_character_gen_from_image(_img, source_task_id=task.id,
+                                                                            user_name="site")
+            set_generation_meta(task, job_id=new_job, provider="renderfin", tripo_fallback=True,
+                                tripo_error=str(job.get("error") or "")[:300], sub_key="", sub_started_at=time.time())
+            task.updated_at = datetime.utcnow()
+            await db.commit()
+            print(f"[Generation] Tripo failed for {task.id} ({str(job.get('error') or '')[:120]}) -> renderfin {new_job}")
+            return
+        except Exception as exc:                               # noqa: BLE001 - then it fails as before
+            print(f"[Generation] Tripo fallback to renderfin failed for {task.id}: {type(exc).__name__}: {exc}")
+    if stage == "failed" and v3_route:
+        # 2026-11-16: the fast preview outlives a failed full model. The task went to «error» the moment the farm's
+        # full Hunyuan failed (minutes), while its fast preview was still queued or running and would have carried
+        # it into the conveyor - a task already bound with its preview survives the same failure (pump_upgrades).
+        # It now waits for the preview and fails only when that fails too or does not come in time.
+        import generation_fast
+
+        if generation_fast.enabled():
+            first = float(meta.get("full_failed_at") or 0)
+            if not first:
+                first = time.time()
+                set_generation_meta(task, full_failed_at=first, full_error=str(job.get("error") or "failed")[:200])
+                task.updated_at = datetime.utcnow()
+                await db.commit()
+                print(f"[Generation] task {tid}: the full model failed ({str(job.get('error') or '')[:120]}); "
+                      f"the fast preview carries the task")
+            if (time.time() - first < FAST_AFTER_FAIL_SECONDS
+                    and not (generation_meta(task).get("fast") or {}).get("error")):
+                if await generation_fast.advance(db, task, generation_meta(task), job_id, {
+                        "renderfin_job_id": job_id, "subject": str(meta.get("subject") or "")[:200],
+                        "pose": str(meta.get("pose") or "")[:120], "animal_type": str(meta.get("animal_type") or ""),
+                        "detect_reason": str(meta.get("detect_reason") or "")[:200]}):
+                    return                                      # bound to V3 with the preview
+                if not (generation_meta(task).get("fast") or {}).get("error"):
+                    return                                      # the preview is queued or running: next tick
     if stage == "failed":
         task.status = "error"
         task.error_message = f"3D generation failed: {str(job.get('error') or '')[:200]}"
@@ -628,10 +678,10 @@ async def _advance_generation(db, task: Task, meta: Dict[str, Any]) -> None:
                 "pose": str(meta.get("pose") or "")[:120], "animal_type": str(meta.get("animal_type") or ""),
                 "detect_reason": str(meta.get("detect_reason") or "")[:200]})
         except Exception as exc:
-            await db.rollback()
-            print(f"[Generation] task {task.id} V3 binding failed (retrying): {type(exc).__name__}: {exc}")
+            await db.rollback()                 # the row is expired from here on: no attribute of it in the log line
+            _tick_error(tid, f"V3 binding failed (retrying): {type(exc).__name__}: {exc}")
             return
-        print(f"[Generation] task {task.id} generated {glb_url} -> V3 conveyor")
+        print(f"[Generation] task {tid} generated {glb_url} -> V3 conveyor")
         return
 
     # Riggable: the same row becomes the convert task for the mesh we just made.
@@ -670,25 +720,56 @@ async def _advance_generation(db, task: Task, meta: Dict[str, Any]) -> None:
     print(f"[Generation] task {task.id} generated {glb_url} -> queued for rigging")
 
 
+_TICK_ERRORS: Dict[str, tuple] = {}             # task id -> (error text, printed at): one line per distinct error
+_TICK_ERROR_REPEAT_S = 1800.0
+
+
+def _tick_error(tid: str, text: str, trace: str = "") -> None:
+    """A task's tick error in the log: once per distinct text, then every 30 minutes (a task that fails every tick
+    must not write 6 000 lines a day, and must not be silent either)."""
+    now = time.time()
+    last = _TICK_ERRORS.get(tid)
+    if last and last[0] == text and now - last[1] < _TICK_ERROR_REPEAT_S:
+        return
+    if len(_TICK_ERRORS) > 500:
+        _TICK_ERRORS.clear()
+    _TICK_ERRORS[tid] = (text, now)
+    print(f"[Generation] task {tid}: {text}" + (f"\n{trace}" if trace else ""))
+
+
 async def pump_generation_tasks(db) -> None:
-    """One tick of the generation pipeline. Safe to call from the worker loop."""
+    """One tick of the generation pipeline. Safe to call from the worker loop.
+
+    2026-11-15: the tick walks ids and reads every task fresh. A rollback (a V3 binding that failed, any exception
+    of an earlier task) expires every row of the session; the next attribute read of such a row - even `task.id` in
+    a log line - raised MissingGreenlet out of this function, and from 2026-11-10 21:47 UTC the first row of the list
+    did that on every tick: no picture task behind it advanced for four days."""
     result = await db.execute(
-        select(Task).where(
+        select(Task.id).where(
             Task.pipeline_kind == "generate",
             Task.status.in_(("created", "processing")),
         )
     )
-    for task in result.scalars().all():
-        meta = generation_meta(task)
-        stage = str(meta.get("stage") or "")
+    for (task_id,) in result.all():
+        tid = str(task_id)
         try:
+            task = await db.get(Task, task_id, populate_existing=True)
+            if task is None or task.pipeline_kind != "generate" or task.status not in ("created", "processing"):
+                continue
+            meta = generation_meta(task)
+            stage = str(meta.get("stage") or "")
             if not meta or stage in ("", GEN_STAGE_DETECT, GEN_STAGE_ISOLATE):
-                kick_start(str(task.id))        # isolate + dispatch run in the background, the tick never waits
+                kick_start(tid)                 # isolate + dispatch run in the background, the tick never waits
             elif stage == GEN_STAGE_MODEL:
                 await _advance_generation(db, task, meta)
         except Exception as exc:
-            print(f"[Generation] tick failed for {task.id}: {type(exc).__name__}: {exc}")
-            await db.rollback()
+            import traceback
+
+            _tick_error(tid, f"tick failed: {type(exc).__name__}: {exc}"[:400], traceback.format_exc()[-1800:])
+            try:
+                await db.rollback()
+            except Exception:                   # noqa: BLE001 - the next task opens its own transaction
+                pass
     # the fast tier's upgrades: the full model of a task bound with its preview (generation_fast.pump_upgrades)
     try:
         import generation_fast

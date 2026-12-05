@@ -45,6 +45,11 @@ def _get_token() -> str | None:
 def _task_url(task_id: str) -> str:
     """Task URL with cache-busting parameter for fresh Telegram previews."""
     import time
+    # Owner 2026-11-29: «в телеграме это открывалось как приложение» - the link opens the task as a Mini App of the
+    # bot (Main Mini App URL https://autorig.online/tg, which reads startapp). TELEGRAM_MINIAPP_BOT="" = the web link.
+    bot = os.getenv("TELEGRAM_MINIAPP_BOT", "autorigbot").strip().lstrip("@")
+    if bot and re.fullmatch(r"[0-9a-fA-F-]{36}", str(task_id or "")):
+        return f"https://t.me/{bot}?startapp={task_id}"
     base = (APP_URL or "").rstrip("/")
     ts = int(time.time())
     return f"{base}/task?id={task_id}&t={ts}"
@@ -707,6 +712,7 @@ async def broadcast_new_task(
     poster_path: str | None = None,
     detector_text: str | None = None,
     source_preview_url: str | None = None,
+    locale: str | None = None,
 ) -> None:
     print(f"[Telegram] broadcast_new_task called for task {task_id}")
     import task_privacy as _task_privacy
@@ -740,6 +746,8 @@ async def broadcast_new_task(
         new_parts.append(f"📄 {html.escape(summary)}")
     if detector_text:
         new_parts.append(f"🧠 {html.escape(detector_text)}")
+    if locale:                                            # owner 2026-12-05: the uploader's browser language
+        new_parts.append(f"🌐 {html.escape(locale)}")
     new_parts.append(html.escape(metrics_line))
     text = header + "\n" + " | ".join(new_parts)
     if progress_page:

@@ -1,4 +1,7 @@
 // AutoRig task viewer (2026-11-10): three.js, PBR (IBL studio environment, ACES tone mapping, soft shadows).
+// Owner 2026-11-29: «ВЬЮВЕР ДОЛЖЕН ПОКАЗЫВАТЬ ТОЛЬКО ОРИГИНАЛ, НИКАКИХ ОБЛЕГЧЕННЫХ КОПИЙ БЫТЬ НЕ ДОЛЖНО … это рабочий
+// инструмент … работаем только с тем что загружает пользователь». The page loads the run's own GLB with its authored
+// textures; nothing here asks for a reduced copy. Smaller textures exist only as the size switch the person clicks.
 // One GLB in, everything else is computed here: the voxel build effect, the skeleton overlay, the weight colours.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -220,6 +223,9 @@ export function createViewer(host) {
     uT4Mix: { value: 0 }, uT4Amb: { value: 0 }, uT4Steps: { value: 0 }, uT4Spec: { value: 1 }, uT4Self: { value: 0 },
     uT4Rim: { value: 0.3 }, uT4RimPow: { value: 3 }, uT4RimBias: { value: 0.45 }, uT4RimCol: { value: new THREE.Color(0xcfe0ff) },
     uT4RimDir: { value: new THREE.Vector3(-0.55, 0.75, 0.35).normalize() }, uT4KeyDir: { value: new THREE.Vector3(0.4, 0.8, 0.45).normalize() },
+    // channel weights (owner 2026-11-29: «свитч каналов шейдера … 0, 0.1, 0.25, 0.5, 0.75, 1.5, 1») and the exposure
+    uT4ChAlb: { value: 1 }, uT4ChMet: { value: 1 }, uT4ChRgh: { value: 1 }, uT4ChNrm: { value: 1 }, uT4ChEmi: { value: 1 },
+    uT4ChAo: { value: 0 }, uT4Exp: { value: 1 }, uT4View: { value: 0 },
   };
   const LOOKS = {
     studio: { mix: 0, amb: 0, steps: 0, spec: 1, self: 0, rim: 0.3, rimPow: 3.0, rimBias: 0.45, rimCol: 0xcfe0ff, key: 2.4, keyCol: 0xfff2e2, back: 1.1, fill: 0.35, env: 0.85, tone: true, shadow: 0.42, bg: null },
@@ -230,7 +236,8 @@ export function createViewer(host) {
     flat: { mix: 1, amb: 1, steps: 0, spec: 0, self: 0, rim: 0, rimPow: 3, rimBias: 0, rimCol: 0xffffff, key: 2.4, keyCol: 0xfff2e2, back: 1.1, fill: 0.35, env: 0.85, tone: false, shadow: 0.3, bg: null },
     night: { mix: 0, amb: 0, steps: 0, spec: 0.6, self: 0.2, rim: 0.85, rimPow: 2.6, rimBias: 0.7, rimCol: 0x7fb0ff, key: 0.45, keyCol: 0x9db7ff, back: 1.4, fill: 0.05, env: 0.1, tone: true, shadow: 0.25, bg: 0x05070c },
   };
-  const LOOK_DECL = 'uniform float uT4Mix, uT4Amb, uT4Steps, uT4Spec, uT4Self, uT4Rim, uT4RimPow, uT4RimBias;\nuniform vec3 uT4RimCol, uT4RimDir, uT4KeyDir;\n';
+  const LOOK_DECL = 'uniform float uT4Mix, uT4Amb, uT4Steps, uT4Spec, uT4Self, uT4Rim, uT4RimPow, uT4RimBias;\nuniform vec3 uT4RimCol, uT4RimDir, uT4KeyDir;\n'
+    + 'uniform float uT4ChAlb, uT4ChMet, uT4ChRgh, uT4ChNrm, uT4ChEmi, uT4ChAo, uT4Exp, uT4View;\nvarying float vT4Ao;\n';
   const LOOK_CHUNK = `
   {
     vec3 t4n = normalize( normal );
@@ -238,13 +245,30 @@ export function createViewer(host) {
     outgoingLight -= ( reflectedLight.directSpecular + reflectedLight.indirectSpecular ) * ( 1.0 - uT4Spec );
     float t4nl = dot( t4n, uT4KeyDir ) * 0.5 + 0.5;
     float t4band = mix( t4nl, smoothstep( 0.47, 0.53, t4nl ), uT4Steps );
-    vec3 t4own = diffuseColor.rgb * ( uT4Amb + ( 1.0 - uT4Amb ) * t4band );
+    vec3 t4own = diffuseColor.rgb * ( uT4Amb + ( 1.0 - uT4Amb ) * t4band ) * t4aoF;
     outgoingLight = mix( outgoingLight, t4own, uT4Mix ) + diffuseColor.rgb * uT4Self;
     float t4f = pow( 1.0 - clamp( dot( t4n, t4v ), 0.0, 1.0 ), uT4RimPow );
     float t4d = mix( 1.0, clamp( dot( t4n, uT4RimDir ) * 0.5 + 0.5, 0.0, 1.0 ), uT4RimBias );
     outgoingLight += uT4RimCol * ( uT4Rim * t4f * t4d );
+    outgoingLight *= uT4Exp;
+    // the painter's channel view: one channel of the textures as an image editor shows it, no light
+    if ( uT4View > 0.5 ) {
+      outgoingLight = uT4View < 1.5 ? t4vAlb : uT4View < 2.5 ? pow( vec3( t4vMet ), vec3( 2.2 ) ) : uT4View < 3.5 ? pow( vec3( t4vRgh ), vec3( 2.2 ) )
+        : uT4View < 4.5 ? pow( t4vNrm, vec3( 2.2 ) ) : uT4View < 5.5 ? t4vEmi : pow( vec3( t4vAo ), vec3( 2.2 ) );
+    }
   }
 `;
+  // The weight of each texture channel in the shader: 0 = the channel is out (the albedo turns to clay grey, the normal
+  // map is flat, the roughness is a neutral 0.6, the metal is off), above 1 = stronger than authored.
+  const CH_PATCH = [
+    ['#include <map_fragment>', '#include <map_fragment>\n\tvec3 t4vAlb = diffuseColor.rgb;\n\tdiffuseColor.rgb = max( vec3( 0.0 ), mix( vec3( 0.62 ), diffuseColor.rgb, uT4ChAlb ) );'],
+    ['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\tfloat t4vRgh = roughnessFactor;\n\troughnessFactor = clamp( mix( 0.6, roughnessFactor, uT4ChRgh ), 0.04, 1.0 );'],
+    ['#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tfloat t4vMet = metalnessFactor;\n\tmetalnessFactor = clamp( metalnessFactor * uT4ChMet, 0.0, 1.0 );'],
+    ['#include <normal_fragment_maps>', 'vec3 t4n0 = normal;\n\t#include <normal_fragment_maps>\n#ifdef USE_NORMALMAP_TANGENTSPACE\n\tvec3 t4vNrm = texture2D( normalMap, vNormalMapUv ).xyz;\n#else\n\tvec3 t4vNrm = vec3( 0.5, 0.5, 1.0 );\n#endif\n\tnormal = normalize( mix( t4n0, normal, uT4ChNrm ) );'],
+    ['#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\tvec3 t4vEmi = totalEmissiveRadiance;\n\ttotalEmissiveRadiance *= uT4ChEmi;'],
+    // the AO baked here per vertex (the file's own aoMap goes through three's aoMapIntensity)
+    ['#include <aomap_fragment>', '#include <aomap_fragment>\n#ifdef USE_AOMAP\n\tfloat t4vAo = texture2D( aoMap, vAoMapUv ).r;\n#else\n\tfloat t4vAo = vT4Ao;\n#endif\n\tfloat t4aoF = clamp( 1.0 + uT4ChAo * ( vT4Ao - 1.0 ), 0.0, 1.0 );\n\treflectedLight.indirectDiffuse *= t4aoF;\n\treflectedLight.indirectSpecular *= t4aoF;\n\treflectedLight.directDiffuse *= mix( 1.0, t4aoF, 0.6 );'],
+  ];
   function lookPatch(m) {
     if (!m || !m.isMeshStandardMaterial || m.userData.t4look) return;
     m.userData.t4look = true;
@@ -252,9 +276,12 @@ export function createViewer(host) {
     m.onBeforeCompile = (sh, r) => {
       if (prev) prev(sh, r);
       Object.assign(sh.uniforms, lookU);
-      sh.fragmentShader = LOOK_DECL + sh.fragmentShader.replace('#include <opaque_fragment>', `${LOOK_CHUNK}\n#include <opaque_fragment>`);
+      let fs = sh.fragmentShader.replace('#include <opaque_fragment>', `${LOOK_CHUNK}\n#include <opaque_fragment>`);
+      for (const [a, b] of CH_PATCH) fs = fs.replace(a, b);
+      sh.fragmentShader = LOOK_DECL + fs;
+      sh.vertexShader = 'attribute float t4ao;\nvarying float vT4Ao;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvT4Ao = t4ao;');
     };
-    m.customProgramCacheKey = () => 't4look1';
+    m.customProgramCacheKey = () => 't4look3';
     m.needsUpdate = true;
   }
   function lookTick() {                                   // the key light's direction in the camera's frame
@@ -267,23 +294,66 @@ export function createViewer(host) {
     lookU.uT4Mix.value = L.mix; lookU.uT4Amb.value = L.amb; lookU.uT4Steps.value = L.steps; lookU.uT4Spec.value = L.spec;
     lookU.uT4Self.value = L.self; lookU.uT4Rim.value = L.rim; lookU.uT4RimPow.value = L.rimPow; lookU.uT4RimBias.value = L.rimBias;
     lookU.uT4RimCol.value.set(L.rimCol);
-    key.intensity = L.key; key.color.set(L.keyCol); rim.intensity = L.back; fill.intensity = L.fill;
-    scene.environmentIntensity = L.env;
-    renderer.toneMapping = L.tone ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
-    ground.material.opacity = L.shadow;
+    key.color.set(L.keyCol);
+    renderer.toneMapping = L.tone && !st.view ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
     st.lookBg = L.bg == null ? null : new THREE.Color(L.bg);
     if (!st.capture) scene.background = st.lookBg;
+    applyLights();
+    return true;
+  }
+  // The painter's channel view (owner 2026-11-30: «выбрать какой канал отображается, чтобы … рисовать прямо на
+  // нормалмапе и или металлике»): the model shows one texture channel raw, unlit; null = the shaded model again.
+  const VIEW_ID = { alb: 1, met: 2, rgh: 3, nrm: 4, emi: 5, ao: 6 };
+  function setChannelView(name) {
+    st.view = VIEW_ID[name] ? name : null;
+    lookU.uT4View.value = st.view ? VIEW_ID[st.view] : 0;
+    renderer.toneMapping = LOOKS[st.look].tone && !st.view ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
     st.dirty = true;
+  }
+  // Light parameters (owner 2026-11-29: «так же надо сделать для панели освещения, чтобы можно было играть параметрами»):
+  // multipliers over the look's own values; rot turns the key light around the model, in degrees.
+  function applyLights() {
+    const L = LOOKS[st.look] || LOOKS.studio, p = st.lights;
+    key.intensity = L.key * p.key;
+    rim.intensity = L.back * p.rim;
+    lookU.uT4Rim.value = L.rim * p.rim;
+    fill.intensity = L.fill * p.fill;
+    scene.environmentIntensity = L.env * p.fill;
+    ground.material.opacity = Math.min(1, L.shadow * p.shadow);
+    key.castShadow = p.shadow > 0;
+    lookU.uT4Exp.value = p.exp;
+    placeKey();
+    st.dirty = true;
+  }
+  function placeKey() {
+    const r = st.radius, empty = st.box.isEmpty();
+    const c = empty ? new THREE.Vector3() : st.box.getCenter(new THREE.Vector3());
+    const off = new THREE.Vector3(r * 1.6, 0, r * 1.8).applyAxisAngle(new THREE.Vector3(0, 1, 0), (st.lights.rot * Math.PI) / 180);
+    key.position.set(c.x + off.x, (empty ? 0 : st.box.max.y) + r * 2.2, c.z + off.z);
+    key.target.position.copy(c);
+  }
+  const LIGHT_KEYS = ['key', 'fill', 'rim', 'shadow', 'exp', 'rot'];
+  function setLight(name, value) {
+    if (!LIGHT_KEYS.includes(name)) return false;
+    const v = Number(value);
+    if (!Number.isFinite(v)) return false;
+    st.lights[name] = name === 'rot' ? ((v % 360) + 360) % 360 : Math.max(0, Math.min(4, v));
+    applyLights();
     return true;
   }
 
+  // the painter's picking state (the targets are made on first use; declared here because resize() runs at once)
+  const pick = { uv: null, id: null, w: 0, h: 0, dirty: true, buf: new Uint8Array(4), mats: [] };
   const st = {
     token: 0, abort: null, root: null, meshes: [], bones: [], mixer: null, clips: [], action: null, clipName: null,
     paused: false, mode: 'pbr', showBones: false, front: '+z', box: new THREE.Box3(), radius: 1, userMoved: false,
     vox: null, skel: null, fx: null, dirty: true, rigged: false, listeners: {}, look: 'studio', lookBg: null,
+    lights: { key: 1, fill: 1, rim: 1, shadow: 1, exp: 1, rot: 0 },
+    ch: { alb: 1, met: 1, rgh: 1, nrm: 1, emi: 1, ao: 1 },
+    tex: { list: [], native: 0, size: 0, sizes: [], channels: {}, shader: 'none', aoMap: false }, aoBaked: false, aoJob: 0,
   };
   controls.addEventListener('start', () => { st.userMoved = true; controls.autoRotate = false; });
-  controls.addEventListener('change', () => { st.dirty = true; });
+  controls.addEventListener('change', () => { st.dirty = true; pick.dirty = true; });
   const emit = (name, data) => { const f = st.listeners[name]; if (f) try { f(data); } catch (e) { console.error(e); } };
 
   function resize() {
@@ -292,7 +362,7 @@ export function createViewer(host) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    st.dirty = true;
+    st.dirty = true; pick.dirty = true;
   }
   new ResizeObserver(resize).observe(host);
   resize();
@@ -312,10 +382,15 @@ export function createViewer(host) {
   function clearModel() {
     stopFx(true);
     if (st.mixer) { st.mixer.stopAllAction(); st.mixer = null; }
+    for (const e of st.tex.list) { for (const t of Object.values(e.cache)) t.dispose(); e.orig.dispose(); }
+    st.tex = { list: [], native: 0, size: 0, sizes: [], channels: {}, shader: 'none', aoMap: false };
+    st.aoBaked = false; st.aoJob += 1;
     if (st.root) { scene.remove(st.root); disposeTree(st.root); st.root = null; }
     if (st.skel) { scene.remove(st.skel.lines, st.skel.points); st.skel.lines.geometry.dispose(); st.skel.points.geometry.dispose(); st.skel = null; }
     if (st.vox) { scene.remove(st.vox.mesh); st.vox.mesh.geometry.dispose(); st.vox.mesh.material.dispose(); st.vox = null; }
     st.meshes = []; st.bones = []; st.clips = []; st.action = null; st.clipName = null;
+    st.wireObjs = null;
+    pick.mats = []; pick.dirty = true;
   }
 
   function fit(force) {
@@ -327,8 +402,7 @@ export function createViewer(host) {
     ground.scale.setScalar(r * 2.4);
     halo.position.set(center.x, st.box.min.y + r * 0.002, center.z);
     halo.scale.setScalar(r * 2.0);
-    key.position.set(center.x + r * 1.6, st.box.max.y + r * 2.2, center.z + r * 1.8);
-    key.target.position.copy(center);
+    placeKey();
     const sc = key.shadow.camera;
     sc.left = sc.bottom = -r * 1.4; sc.right = sc.top = r * 1.4; sc.near = r * 0.1; sc.far = r * 8;
     sc.updateProjectionMatrix();
@@ -403,6 +477,562 @@ export function createViewer(host) {
     const set = (mat) => { if (mat) { mat.clippingPlanes = planes; mat.clipShadows = !!planes; mat.needsUpdate = true; } };
     eachMesh((m) => m.userData.t4mats.forEach(set));
     set(clay); set(weightsMat);
+  }
+
+  // ---------------------------------------------------------------- textures, shader channels, AO (owner 2026-11-29)
+  // «слева от Текстуры - иконка размера текстур 1к 2к 4к 8к 16к … клик по иконке размера текстур так же переключал
+  // размеры текстур отображаемых во вьювере … клик по каналу сначала отключает его, следующий клик делает вес текстуры в
+  // шейдере 0.1 0.25 0.5 0.75 1.5 1 … если есть канал АО … при клике - чтобы АО запекался быстро на клиенте».
+  const TEX_SLOTS = [['alb', 'map'], ['nrm', 'normalMap'], ['rgh', 'roughnessMap'], ['met', 'metalnessMap'], ['emi', 'emissiveMap'], ['ao', 'aoMap']];
+  const pow2 = (px) => 2 ** Math.round(Math.log2(Math.max(1, px)));
+  // Does this image really carry the channel? It is read at 96 x 96: the channel's bytes must differ by more than a few
+  // steps (roughness = G, metal = B, AO = R of the packed texture; a normal map must leave the flat 128,128,255; an
+  // emissive map must leave black).
+  const TEX_BYTES = { rgh: [1], met: [2], ao: [0], alb: [0, 1, 2], nrm: [0, 1, 2], emi: [0, 1, 2] };
+  const texProbe = new Map();
+  function texCarries(t, ch) {
+    let px = texProbe.get(t);
+    if (px === undefined) {
+      px = null;
+      try {
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = 96;
+        const g = cv.getContext('2d', { willReadFrequently: true });
+        g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+        g.drawImage(t.image, 0, 0, 96, 96);
+        px = g.getImageData(0, 0, 96, 96).data;
+      } catch (e) { px = null; }                           // an image that cannot be read counts as a real channel
+      texProbe.set(t, px);
+    }
+    if (!px) return true;
+    for (const c of TEX_BYTES[ch]) {
+      const hist = new Uint32Array(256);
+      for (let i = c; i < px.length; i += 4) hist[px[i]] += 1;
+      const cut = Math.floor((px.length / 4) * 0.002);      // a few stray texels on each side are compression noise
+      let lo = 0, hi = 255, acc = 0;
+      while (lo < 255 && (acc += hist[lo]) <= cut) lo += 1;
+      acc = 0;
+      while (hi > 0 && (acc += hist[hi]) <= cut) hi -= 1;
+      if (ch === 'emi') { if (hi > 12) return true; continue; }
+      if (hi - lo > 12) return true;                        // under a dozen steps it is JPEG noise around one value
+    }
+    return false;
+  }
+  // Owner 2026-11-30 (the whale e23022db): «при освещении есть косячные треугольники, которые отсутствуют в режиме
+  // flat». 183 of its 51 981 triangles are wound against the file's own vertex normals. A two-sided material turns the
+  // normal of a back-facing triangle around, so each of them was lit from the inside: a dark or bright shard, and only
+  // where there is light. The winding of such a triangle is put in line with its normals, in memory only (the file and
+  // the downloads are not touched). A mesh wound the other way as a whole (a mirrored one) is left as it is.
+  function fixWinding(geo) {
+    const p = geo.attributes.position, n = geo.attributes.normal, ix = geo.index;
+    if (!p || !n || !ix) return 0;
+    const T = ix.count / 3, a = ix.array, flip = [];
+    for (let t = 0; t < T; t++) {
+      const i0 = a[3 * t], i1 = a[3 * t + 1], i2 = a[3 * t + 2];
+      const ax = p.getX(i0), ay = p.getY(i0), az = p.getZ(i0);
+      const e1x = p.getX(i1) - ax, e1y = p.getY(i1) - ay, e1z = p.getZ(i1) - az;
+      const e2x = p.getX(i2) - ax, e2y = p.getY(i2) - ay, e2z = p.getZ(i2) - az;
+      const fx = e1y * e2z - e1z * e2y, fy = e1z * e2x - e1x * e2z, fz = e1x * e2y - e1y * e2x;
+      const fl = Math.hypot(fx, fy, fz);
+      if (fl < 1e-12) continue;                             // a degenerate triangle has no side
+      const sx = n.getX(i0) + n.getX(i1) + n.getX(i2), sy = n.getY(i0) + n.getY(i1) + n.getY(i2), sz = n.getZ(i0) + n.getZ(i1) + n.getZ(i2);
+      const sl = Math.hypot(sx, sy, sz);
+      if (sl < 1e-6) continue;
+      if ((fx * sx + fy * sy + fz * sz) / fl / sl < -0.1) flip.push(t);
+    }
+    if (!flip.length || flip.length > T * 0.2) return 0;
+    for (const t of flip) { const k = a[3 * t + 1]; a[3 * t + 1] = a[3 * t + 2]; a[3 * t + 2] = k; }
+    ix.needsUpdate = true;
+    return flip.length;
+  }
+  function scanTextures() {
+    const byTex = new Map(), channels = {};
+    let std = 0, basic = 0, vcol = false;
+    eachMesh((mesh) => {
+      if (mesh.geometry.attributes.color) vcol = true;
+      for (const m of mesh.userData.t4mats) {
+        if (!m) continue;
+        if (m.isMeshStandardMaterial) std += 1; else basic += 1;
+        for (const [ch, key] of TEX_SLOTS) {
+          const t = m[key];
+          if (!t || !t.image) continue;
+          const w = Number(t.image.width) || 0, h = Number(t.image.height) || 0;
+          if (w < 4 || h < 4) continue;                    // a constant packed as a pixel is not a texture channel
+          const real = texCarries(t, ch);                  // one flat value over the whole image carries nothing
+          let e = byTex.get(t);
+          if (!e) { e = { orig: t, w, h, cache: {}, uses: [] }; byTex.set(t, e); }
+          e.uses.push([m, key]);
+          const c = channels[ch] || (channels[ch] = { count: 0, w: 0, h: 0, blank: true });
+          if (real) c.blank = false;
+          if (!c.seen) c.seen = new Set();
+          if (!c.seen.has(t)) { c.seen.add(t); c.count += 1; if (w * h > c.w * c.h) { c.w = w; c.h = h; } }
+        }
+      }
+    });
+    for (const c of Object.values(channels)) delete c.seen;
+    texProbe.clear();
+    const list = [...byTex.values()];
+    const native = list.reduce((a, e) => Math.max(a, pow2(Math.max(e.w, e.h))), 0);
+    const sizes = [];
+    for (let px = native; px >= 256 && sizes.length < 8; px /= 2) sizes.push(px);   // 16K .. 256
+    const n = (channels.alb ? 1 : 0) + (channels.nrm ? 1 : 0) + (channels.rgh || channels.met ? 1 : 0);
+    const shader = !std && basic ? 'unlit' : n === 3 ? 'full_pbr' : n === 2 ? 'pbr' : channels.alb ? 'albedo'
+      : n === 1 ? 'pbr' : vcol ? 'vertex' : 'flat';
+    st.tex = { list, native, size: native, sizes, channels, shader, aoMap: !!(channels.ao && !channels.ao.blank), textures: list.length };
+  }
+  function scaledTexture(e, px) {
+    const k = String(px);
+    if (e.cache[k]) return e.cache[k];
+    const f = px / Math.max(e.w, e.h);
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(e.w * f)); cv.height = Math.max(1, Math.round(e.h * f));
+    const g = cv.getContext('2d');
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(e.orig.image, 0, 0, cv.width, cv.height);
+    const t = e.orig.clone();
+    t.source = new THREE.Source(cv);
+    t.needsUpdate = true;
+    e.cache[k] = t;
+    return t;
+  }
+  function setTexSize(px) {
+    const T = st.tex;
+    if (!T.list.length) return false;
+    px = Number(px) || T.native;
+    if (!T.sizes.includes(px)) px = T.native;
+    for (const e of T.list) {
+      let t = e.orig;
+      if (px < pow2(Math.max(e.w, e.h))) { try { t = scaledTexture(e, px); } catch (err) { t = e.orig; } }
+      for (const [m, key] of e.uses) m[key] = t;
+    }
+    T.size = px;
+    st.dirty = true;
+    return true;
+  }
+  const CH_UNIFORM = { alb: 'uT4ChAlb', met: 'uT4ChMet', rgh: 'uT4ChRgh', nrm: 'uT4ChNrm', emi: 'uT4ChEmi' };
+  function applyChannels() {
+    for (const [k, u] of Object.entries(CH_UNIFORM)) lookU[u].value = st.ch[k];
+    lookU.uT4ChAo.value = st.aoBaked ? st.ch.ao : 0;       // the vertex AO baked here
+    eachMesh((mesh) => { for (const m of mesh.userData.t4mats) if (m && m.aoMap) { if (m.userData.t4ao0 == null) m.userData.t4ao0 = m.aoMapIntensity; m.aoMapIntensity = m.userData.t4ao0 * st.ch.ao; } });
+    st.dirty = true;
+  }
+  function setChannel(name, w) {
+    if (!(name in st.ch)) return false;
+    const v = Number(w);
+    if (!Number.isFinite(v)) return false;
+    st.ch[name] = Math.max(0, Math.min(2, v));
+    applyChannels();
+    return true;
+  }
+  // Ambient occlusion baked per vertex on the client: the surface goes into an occupancy grid (bind pose), every vertex
+  // marches a dozen rays of its hemisphere through it. Time-sliced, so the page stays alive; about a second for 300k
+  // vertices.
+  const AO_GRID = 88, AO_DIRS = (() => {
+    const d = [];
+    for (let i = 0; i < 12; i++) {                         // a fixed spiral over the upper hemisphere, z >= 0.3
+      const z = 0.3 + 0.68 * ((i + 0.5) / 12), r = Math.sqrt(1 - z * z), a = i * 2.39996323;
+      d.push([Math.cos(a) * r, Math.sin(a) * r, z]);
+    }
+    return d;
+  })();
+  async function bakeAO(onProgress) {
+    if (!st.meshes.length) return false;
+    if (st.aoBaked) return true;
+    const job = ++st.aoJob;
+    const parts = [];
+    const box = new THREE.Box3(), v = new THREE.Vector3(), nm = new THREE.Matrix3();
+    let total = 0;
+    for (const mesh of st.meshes) {
+      const g = mesh.geometry, P = g.attributes.position, N = g.attributes.normal;
+      if (!P || !N) continue;
+      const M = mesh.isSkinnedMesh ? mesh.bindMatrix : mesh.matrixWorld;   // bind space: one frame for the whole rig
+      nm.getNormalMatrix(M);
+      const n = P.count, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(M);
+        pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
+        if (Number.isFinite(v.x + v.y + v.z)) box.expandByPoint(v);
+        v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
+        nor[i * 3] = v.x; nor[i * 3 + 1] = v.y; nor[i * 3 + 2] = v.z;
+      }
+      parts.push({ mesh, pos, nor, n });
+      total += n;
+    }
+    if (!total || box.isEmpty()) return false;
+    const size = box.getSize(new THREE.Vector3());
+    const cell = Math.max(size.x, size.y, size.z, 1e-6) / AO_GRID;
+    const ox = box.min.x - cell * 2, oy = box.min.y - cell * 2, oz = box.min.z - cell * 2;
+    const nx = Math.ceil(size.x / cell) + 4, ny = Math.ceil(size.y / cell) + 4, nz = Math.ceil(size.z / cell) + 4;
+    const grid = new Uint8Array(nx * ny * nz);
+    const mark = (x, y, z) => {
+      const ix = Math.floor((x - ox) / cell), iy = Math.floor((y - oy) / cell), iz = Math.floor((z - oz) / cell);
+      if (ix >= 0 && iy >= 0 && iz >= 0 && ix < nx && iy < ny && iz < nz) grid[ix + nx * (iy + ny * iz)] = 1;
+    };
+    let tris = 0;
+    for (const part of parts) { const idx = part.mesh.geometry.index; tris += (idx ? idx.count : part.n) / 3; }
+    const fill = tris <= 400000;                            // triangles wider than a cell are filled, unless there are too many
+    for (const part of parts) {
+      const { pos, n } = part;
+      for (let i = 0; i < n; i++) mark(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+      if (!fill) continue;
+      const idx = part.mesh.geometry.index, tn = (idx ? idx.count : n) / 3;
+      for (let t = 0; t < tn; t++) {
+        const a = (idx ? idx.getX(t * 3) : t * 3) * 3, b = (idx ? idx.getX(t * 3 + 1) : t * 3 + 1) * 3, c = (idx ? idx.getX(t * 3 + 2) : t * 3 + 2) * 3;
+        const e1 = Math.hypot(pos[b] - pos[a], pos[b + 1] - pos[a + 1], pos[b + 2] - pos[a + 2]);
+        const e2 = Math.hypot(pos[c] - pos[a], pos[c + 1] - pos[a + 1], pos[c + 2] - pos[a + 2]);
+        const e3 = Math.hypot(pos[c] - pos[b], pos[c + 1] - pos[b + 1], pos[c + 2] - pos[b + 2]);
+        const k = Math.min(32, Math.ceil(Math.max(e1, e2, e3) / (cell * 0.7)));
+        if (k < 2) continue;
+        for (let p = 0; p <= k; p++) for (let q = 0; q <= k - p; q++) {
+          const u = p / k, w = q / k, r = 1 - u - w;
+          mark(pos[a] * r + pos[b] * u + pos[c] * w, pos[a + 1] * r + pos[b + 1] * u + pos[c + 1] * w, pos[a + 2] * r + pos[b + 2] * u + pos[c + 2] * w);
+        }
+      }
+    }
+    if (job !== st.aoJob) return false;
+    await new Promise((res) => setTimeout(res, 0));
+    const dirs = total > 1200000 ? AO_DIRS.filter((_, i) => i % 2 === 0) : AO_DIRS;
+    const STEPS = 9, step = cell * 1.1;
+    let done = 0, sliceT = performance.now();
+    for (const part of parts) {
+      const { pos, nor, n } = part;
+      const out = new Uint8Array(n);
+      for (let i = 0; i < n; i++) {
+        const nxv = nor[i * 3], nyv = nor[i * 3 + 1], nzv = nor[i * 3 + 2];
+        // a tangent frame around the normal
+        let tx, ty, tz;
+        if (Math.abs(nxv) < 0.8) { tx = 0; ty = -nzv; tz = nyv; } else { tx = nzv; ty = 0; tz = -nxv; }
+        const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+        const bx = nyv * tz - nzv * ty, by = nzv * tx - nxv * tz, bz = nxv * ty - nyv * tx;
+        const sx = pos[i * 3] + nxv * cell * 1.7, sy = pos[i * 3 + 1] + nyv * cell * 1.7, sz = pos[i * 3 + 2] + nzv * cell * 1.7;
+        let occ = 0;
+        for (let d = 0; d < dirs.length; d++) {
+          const D = dirs[d];
+          const dx = tx * D[0] + bx * D[1] + nxv * D[2], dy = ty * D[0] + by * D[1] + nyv * D[2], dz = tz * D[0] + bz * D[1] + nzv * D[2];
+          for (let k = 1; k <= STEPS; k++) {
+            const ix = Math.floor((sx + dx * step * k - ox) / cell), iy = Math.floor((sy + dy * step * k - oy) / cell), iz = Math.floor((sz + dz * step * k - oz) / cell);
+            if (ix < 0 || iy < 0 || iz < 0 || ix >= nx || iy >= ny || iz >= nz) break;
+            if (grid[ix + nx * (iy + ny * iz)]) { occ += 1 - (k - 1) / STEPS; break; }
+          }
+        }
+        const a = 1 - Math.min(1, (occ / dirs.length) * 1.45);
+        out[i] = Math.round(255 * (0.12 + 0.88 * a * a * (3 - 2 * a) * 0.5 + 0.88 * a * 0.5));
+        if ((++done & 16383) === 0 && performance.now() - sliceT > 14) {
+          if (onProgress) onProgress(done / total);
+          await new Promise((res) => setTimeout(res, 0));
+          if (job !== st.aoJob) return false;
+          sliceT = performance.now();
+        }
+      }
+      part.out = out;
+    }
+    if (job !== st.aoJob) return false;
+    for (const part of parts) part.mesh.geometry.setAttribute('t4ao', new THREE.BufferAttribute(part.out, 1, true));
+    st.aoBaked = true;
+    applyChannels();
+    if (onProgress) onProgress(1);
+    return true;
+  }
+
+
+  // ---------------------------------------------------------------- topology (owner 2026-11-29)
+  // «тип её топологии (квад, триангулированная или нерегулярная - автоматически чтобы определялось)». A GLB holds
+  // triangles only, so a quad mesh is recognised by its pairs: two triangles that share their longest edge (the quad's
+  // diagonal), each with a near-right angle opposite to it. Otherwise the valence tells a regular triangle mesh (most
+  // vertices have 5-7 edges) from an irregular one (a scan, a decimated or generated surface). Vertices are welded by
+  // position, so UV seams do not count. Up to maxTris triangles are looked at.
+  function topology(maxTris = 300000) {
+    let left = maxTris, tris = 0, paired = 0, verts = 0, regular = 0;
+    const a3 = new THREE.Vector3(), b3 = new THREE.Vector3(), c3 = new THREE.Vector3();
+    for (const mesh of st.meshes) {
+      if (left <= 0) break;
+      const g = mesh.geometry, P = g.attributes.position, idx = g.index;
+      if (!P) continue;
+      const tn = Math.min(left, Math.floor((idx ? idx.count : P.count) / 3));
+      if (tn < 1) continue;
+      left -= tn;
+      g.computeBoundingBox();
+      const size = g.boundingBox.getSize(new THREE.Vector3());
+      const q = 1 / (Math.max(size.x, size.y, size.z, 1e-9) * 2e-5);
+      const weld = new Map(), wid = (i) => {
+        const k = `${Math.round(P.getX(i) * q)},${Math.round(P.getY(i) * q)},${Math.round(P.getZ(i) * q)}`;
+        let w = weld.get(k);
+        if (w === undefined) { w = weld.size; weld.set(k, w); }
+        return w;
+      };
+      const tv = new Int32Array(tn * 3), longKey = new Float64Array(tn), right = new Uint8Array(tn);
+      const edges = new Map();                              // key -> [first triangle, second triangle | -1, count]
+      const K = 4194304;
+      const ekey = (u, v) => (u < v ? u * K + v : v * K + u);
+      for (let t = 0; t < tn; t++) {
+        const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+        const w0 = wid(i0), w1 = wid(i1), w2 = wid(i2);
+        tv[t * 3] = w0; tv[t * 3 + 1] = w1; tv[t * 3 + 2] = w2;
+        longKey[t] = -1;
+        if (w0 === w1 || w1 === w2 || w0 === w2 || weld.size >= K) continue;   // a degenerate triangle
+        a3.fromBufferAttribute(P, i0); b3.fromBufferAttribute(P, i1); c3.fromBufferAttribute(P, i2);
+        const l01 = a3.distanceToSquared(b3), l12 = b3.distanceToSquared(c3), l20 = c3.distanceToSquared(a3);
+        let lk, opp;                                        // the longest edge and the cosine of the angle facing it
+        if (l01 >= l12 && l01 >= l20) { lk = ekey(w0, w1); opp = (l12 + l20 - l01) / (2 * Math.sqrt(l12 * l20) || 1); }
+        else if (l12 >= l20) { lk = ekey(w1, w2); opp = (l01 + l20 - l12) / (2 * Math.sqrt(l01 * l20) || 1); }
+        else { lk = ekey(w2, w0); opp = (l01 + l12 - l20) / (2 * Math.sqrt(l01 * l12) || 1); }
+        longKey[t] = lk;
+        right[t] = opp < 0.42 && opp > -0.47 ? 1 : 0;       // 65 .. 118 degrees
+        for (const k of [ekey(w0, w1), ekey(w1, w2), ekey(w2, w0)]) {
+          const e = edges.get(k);
+          if (!e) edges.set(k, [t, -1, 1]); else { if (e[1] < 0) e[1] = t; e[2] += 1; }
+        }
+        tris += 1;
+      }
+      for (let t = 0; t < tn; t++) {
+        if (longKey[t] < 0 || !right[t]) continue;
+        const e = edges.get(longKey[t]);
+        if (!e || e[2] !== 2) continue;
+        const o = e[0] === t ? e[1] : e[0];
+        if (o >= 0 && longKey[o] === longKey[t] && right[o]) paired += 1;
+      }
+      const val = new Uint16Array(weld.size);
+      for (const k of edges.keys()) { const u = Math.floor(k / K), v = k - u * K; if (val[u] < 65535) val[u] += 1; if (val[v] < 65535) val[v] += 1; }
+      for (let i = 0; i < val.length; i++) { if (!val[i]) continue; verts += 1; if (val[i] >= 5 && val[i] <= 7) regular += 1; }
+    }
+    if (!tris) return { kind: 'none', quad: 0, regular: 0, sampled: 0 };
+    const quad = paired / tris, reg = verts ? regular / verts : 0;
+    return { kind: quad >= 0.6 ? 'quad' : reg >= 0.72 ? 'tri' : 'irregular', quad: Math.round(quad * 100) / 100, regular: Math.round(reg * 100) / 100, sampled: tris };
+  }
+
+
+  // ---------------------------------------------------------------- topology (owner 2026-11-29)
+  // «тип её топологии (квад, триангулированная или нерегулярная - автоматически чтобы определялось)». A GLB holds
+  // triangles only, so a quad mesh is recognised by its pairs: two triangles that share their longest edge (the quad's
+  // diagonal), each with a near-right angle opposite to it. Otherwise the valence tells a regular triangle mesh (most
+  // vertices have 5-7 edges) from an irregular one (a scan, a decimated or generated surface). Vertices are welded by
+  // position, so UV seams do not count. Up to maxTris triangles are looked at.
+  function topology(maxTris = 300000) {
+    let left = maxTris, tris = 0, paired = 0, verts = 0, regular = 0;
+    const a3 = new THREE.Vector3(), b3 = new THREE.Vector3(), c3 = new THREE.Vector3();
+    for (const mesh of st.meshes) {
+      if (left <= 0) break;
+      const g = mesh.geometry, P = g.attributes.position, idx = g.index;
+      if (!P) continue;
+      const tn = Math.min(left, Math.floor((idx ? idx.count : P.count) / 3));
+      if (tn < 1) continue;
+      left -= tn;
+      g.computeBoundingBox();
+      const size = g.boundingBox.getSize(new THREE.Vector3());
+      const q = 1 / (Math.max(size.x, size.y, size.z, 1e-9) * 2e-5);
+      const weld = new Map(), wid = (i) => {
+        const k = `${Math.round(P.getX(i) * q)},${Math.round(P.getY(i) * q)},${Math.round(P.getZ(i) * q)}`;
+        let w = weld.get(k);
+        if (w === undefined) { w = weld.size; weld.set(k, w); }
+        return w;
+      };
+      const tv = new Int32Array(tn * 3), longKey = new Float64Array(tn), right = new Uint8Array(tn);
+      const edges = new Map();                              // key -> [first triangle, second triangle | -1, count]
+      const K = 4194304;
+      const ekey = (u, v) => (u < v ? u * K + v : v * K + u);
+      for (let t = 0; t < tn; t++) {
+        const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+        const w0 = wid(i0), w1 = wid(i1), w2 = wid(i2);
+        tv[t * 3] = w0; tv[t * 3 + 1] = w1; tv[t * 3 + 2] = w2;
+        longKey[t] = -1;
+        if (w0 === w1 || w1 === w2 || w0 === w2 || weld.size >= K) continue;   // a degenerate triangle
+        a3.fromBufferAttribute(P, i0); b3.fromBufferAttribute(P, i1); c3.fromBufferAttribute(P, i2);
+        const l01 = a3.distanceToSquared(b3), l12 = b3.distanceToSquared(c3), l20 = c3.distanceToSquared(a3);
+        let lk, opp;                                        // the longest edge and the cosine of the angle facing it
+        if (l01 >= l12 && l01 >= l20) { lk = ekey(w0, w1); opp = (l12 + l20 - l01) / (2 * Math.sqrt(l12 * l20) || 1); }
+        else if (l12 >= l20) { lk = ekey(w1, w2); opp = (l01 + l20 - l12) / (2 * Math.sqrt(l01 * l20) || 1); }
+        else { lk = ekey(w2, w0); opp = (l01 + l12 - l20) / (2 * Math.sqrt(l01 * l12) || 1); }
+        longKey[t] = lk;
+        right[t] = opp < 0.42 && opp > -0.47 ? 1 : 0;       // 65 .. 118 degrees
+        for (const k of [ekey(w0, w1), ekey(w1, w2), ekey(w2, w0)]) {
+          const e = edges.get(k);
+          if (!e) edges.set(k, [t, -1, 1]); else { if (e[1] < 0) e[1] = t; e[2] += 1; }
+        }
+        tris += 1;
+      }
+      for (let t = 0; t < tn; t++) {
+        if (longKey[t] < 0 || !right[t]) continue;
+        const e = edges.get(longKey[t]);
+        if (!e || e[2] !== 2) continue;
+        const o = e[0] === t ? e[1] : e[0];
+        if (o >= 0 && longKey[o] === longKey[t] && right[o]) paired += 1;
+      }
+      const val = new Uint16Array(weld.size);
+      for (const k of edges.keys()) { const u = Math.floor(k / K), v = k - u * K; if (val[u] < 65535) val[u] += 1; if (val[v] < 65535) val[v] += 1; }
+      for (let i = 0; i < val.length; i++) { if (!val[i]) continue; verts += 1; if (val[i] >= 5 && val[i] <= 7) regular += 1; }
+    }
+    if (!tris) return { kind: 'none', quad: 0, regular: 0, sampled: 0 };
+    const quad = paired / tris, reg = verts ? regular / verts : 0;
+    return { kind: quad >= 0.6 ? 'quad' : reg >= 0.72 ? 'tri' : 'irregular', quad: Math.round(quad * 100) / 100, regular: Math.round(reg * 100) / 100, sampled: tris };
+  }
+
+
+  // ---------------------------------------------------------------- topology (owner 2026-11-29)
+  // «тип её топологии (квад, триангулированная или нерегулярная - автоматически чтобы определялось)». A GLB holds
+  // triangles only, so a quad mesh is recognised by its pairs: two triangles that share their longest edge (the quad's
+  // diagonal), each with a near-right angle opposite to it. Otherwise the valence tells a regular triangle mesh (most
+  // vertices have 5-7 edges) from an irregular one (a scan, a decimated or generated surface). Vertices are welded by
+  // position, so UV seams do not count. Up to maxTris triangles are looked at.
+  function topology(maxTris = 300000) {
+    let left = maxTris, tris = 0, paired = 0, verts = 0, regular = 0;
+    const a3 = new THREE.Vector3(), b3 = new THREE.Vector3(), c3 = new THREE.Vector3();
+    for (const mesh of st.meshes) {
+      if (left <= 0) break;
+      const g = mesh.geometry, P = g.attributes.position, idx = g.index;
+      if (!P) continue;
+      const tn = Math.min(left, Math.floor((idx ? idx.count : P.count) / 3));
+      if (tn < 1) continue;
+      left -= tn;
+      g.computeBoundingBox();
+      const size = g.boundingBox.getSize(new THREE.Vector3());
+      const q = 1 / (Math.max(size.x, size.y, size.z, 1e-9) * 2e-5);
+      const weld = new Map(), wid = (i) => {
+        const k = `${Math.round(P.getX(i) * q)},${Math.round(P.getY(i) * q)},${Math.round(P.getZ(i) * q)}`;
+        let w = weld.get(k);
+        if (w === undefined) { w = weld.size; weld.set(k, w); }
+        return w;
+      };
+      const tv = new Int32Array(tn * 3), longKey = new Float64Array(tn), right = new Uint8Array(tn);
+      const edges = new Map();                              // key -> [first triangle, second triangle | -1, count]
+      const K = 4194304;
+      const ekey = (u, v) => (u < v ? u * K + v : v * K + u);
+      for (let t = 0; t < tn; t++) {
+        const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+        const w0 = wid(i0), w1 = wid(i1), w2 = wid(i2);
+        tv[t * 3] = w0; tv[t * 3 + 1] = w1; tv[t * 3 + 2] = w2;
+        longKey[t] = -1;
+        if (w0 === w1 || w1 === w2 || w0 === w2 || weld.size >= K) continue;   // a degenerate triangle
+        a3.fromBufferAttribute(P, i0); b3.fromBufferAttribute(P, i1); c3.fromBufferAttribute(P, i2);
+        const l01 = a3.distanceToSquared(b3), l12 = b3.distanceToSquared(c3), l20 = c3.distanceToSquared(a3);
+        let lk, opp;                                        // the longest edge and the cosine of the angle facing it
+        if (l01 >= l12 && l01 >= l20) { lk = ekey(w0, w1); opp = (l12 + l20 - l01) / (2 * Math.sqrt(l12 * l20) || 1); }
+        else if (l12 >= l20) { lk = ekey(w1, w2); opp = (l01 + l20 - l12) / (2 * Math.sqrt(l01 * l20) || 1); }
+        else { lk = ekey(w2, w0); opp = (l01 + l12 - l20) / (2 * Math.sqrt(l01 * l12) || 1); }
+        longKey[t] = lk;
+        right[t] = opp < 0.42 && opp > -0.47 ? 1 : 0;       // 65 .. 118 degrees
+        for (const k of [ekey(w0, w1), ekey(w1, w2), ekey(w2, w0)]) {
+          const e = edges.get(k);
+          if (!e) edges.set(k, [t, -1, 1]); else { if (e[1] < 0) e[1] = t; e[2] += 1; }
+        }
+        tris += 1;
+      }
+      for (let t = 0; t < tn; t++) {
+        if (longKey[t] < 0 || !right[t]) continue;
+        const e = edges.get(longKey[t]);
+        if (!e || e[2] !== 2) continue;
+        const o = e[0] === t ? e[1] : e[0];
+        if (o >= 0 && longKey[o] === longKey[t] && right[o]) paired += 1;
+      }
+      const val = new Uint16Array(weld.size);
+      for (const k of edges.keys()) { const u = Math.floor(k / K), v = k - u * K; if (val[u] < 65535) val[u] += 1; if (val[v] < 65535) val[v] += 1; }
+      for (let i = 0; i < val.length; i++) { if (!val[i]) continue; verts += 1; if (val[i] >= 5 && val[i] <= 7) regular += 1; }
+    }
+    if (!tris) return { kind: 'none', quad: 0, regular: 0, sampled: 0 };
+    const quad = paired / tris, reg = verts ? regular / verts : 0;
+    return { kind: quad >= 0.6 ? 'quad' : reg >= 0.72 ? 'tri' : 'irregular', quad: Math.round(quad * 100) / 100, regular: Math.round(reg * 100) / 100, sampled: tris };
+  }
+
+  // ---------------------------------------------------------------- picking for the texture painter (owner 2026-11-30)
+  // «новая панель Texture Painter … рисовать на всех каналах … так же предусмотри ctrl+z, и пипетку». The painter must
+  // know which texel is under the cursor, on a skinned model, at once. The model is drawn twice into off-screen targets
+  // of the canvas size: its UV packed 16 bit per axis into RGBA, and the index of its material. A click then is one
+  // pixel read. The targets are redrawn only after the camera, the pose or the size changed.
+  const PICK_VERT = `
+#include <common>
+#include <skinning_pars_vertex>
+varying vec2 vT4Uv;
+void main() {
+  vT4Uv = uv;
+  #include <skinbase_vertex>
+  #include <begin_vertex>
+  #include <skinning_vertex>
+  #include <project_vertex>
+}`;
+  const pickUvMat = new THREE.ShaderMaterial({ vertexShader: PICK_VERT, blending: THREE.NoBlending, side: THREE.DoubleSide, fragmentShader: `
+varying vec2 vT4Uv;
+void main() {
+  vec2 q = clamp( floor( fract( vT4Uv ) * 65535.0 + 0.5 ), 1.0, 65535.0 );
+  gl_FragColor = vec4( floor( q.x / 256.0 ), mod( q.x, 256.0 ), floor( q.y / 256.0 ), mod( q.y, 256.0 ) ) / 255.0;
+}` });
+  const pickIdMat = new THREE.ShaderMaterial({ vertexShader: PICK_VERT, blending: THREE.NoBlending, side: THREE.DoubleSide, uniforms: { uId: { value: 0 } }, fragmentShader: `
+uniform float uId;
+void main() { gl_FragColor = vec4( uId, 0.0, 0.0, 1.0 ); }` });
+  function renderPick() {
+    const w = renderer.domElement.width, h = renderer.domElement.height;
+    if (!pick.uv || pick.w !== w || pick.h !== h) {
+      if (pick.uv) { pick.uv.dispose(); pick.id.dispose(); }
+      const opt = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, generateMipmaps: false };
+      pick.uv = new THREE.WebGLRenderTarget(w, h, opt); pick.id = new THREE.WebGLRenderTarget(w, h, opt);
+      pick.w = w; pick.h = h;
+    }
+    const mask = camera.layers.mask, over = scene.overrideMaterial, bg = scene.background, target = renderer.getRenderTarget();
+    const clearCol = renderer.getClearColor(new THREE.Color()), clearA = renderer.getClearAlpha(), shadows = renderer.shadowMap.autoUpdate;
+    scene.updateMatrixWorld();
+    camera.layers.set(1); scene.background = null; renderer.shadowMap.autoUpdate = false;
+    renderer.setClearColor(0x000000, 0);
+    for (const [rt, mat] of [[pick.uv, pickUvMat], [pick.id, pickIdMat]]) {
+      scene.overrideMaterial = mat;
+      renderer.setRenderTarget(rt);
+      renderer.clear();
+      renderer.render(scene, camera);
+    }
+    scene.overrideMaterial = over; scene.background = bg; camera.layers.mask = mask; renderer.shadowMap.autoUpdate = shadows;
+    renderer.setRenderTarget(target); renderer.setClearColor(clearCol, clearA);
+    pick.dirty = false;
+  }
+  // x, y: CSS pixels inside the canvas -> { u, v, mat } (v = 0 is the first row of the image) or null
+  function pickAt(x, y) {
+    if (!st.root) return null;
+    if (pick.dirty) renderPick();
+    const k = pick.w / Math.max(1, renderer.domElement.clientWidth);
+    const px = Math.floor(x * k), py = pick.h - 1 - Math.floor(y * k);
+    if (px < 0 || py < 0 || px >= pick.w || py >= pick.h) return null;
+    const b = pick.buf;
+    renderer.readRenderTargetPixels(pick.uv, px, py, 1, 1, b);
+    if (!(b[0] | b[1] | b[2] | b[3])) return null;
+    const u = (b[0] * 256 + b[1]) / 65535, v = (b[2] * 256 + b[3]) / 65535;
+    renderer.readRenderTargetPixels(pick.id, px, py, 1, 1, b);
+    const mat = pick.mats[b[0] - 1];
+    return mat ? { u, v, mat } : null;
+  }
+
+  // A rectangle of the picking targets at once (the painter's stamp reads the surface under the whole brush).
+  // x, y, w, h: CSS pixels inside the canvas. Returns the raw texels, rows bottom-up as WebGL reads them: the texel of
+  // column i, row j (top-down) starts at ((h - 1 - j) * w + i) * 4; x0, y0, w, h are in target pixels, k = target/CSS.
+  function pickRect(x, y, w, h) {
+    if (!st.root) return null;
+    if (pick.dirty) renderPick();
+    const k = pick.w / Math.max(1, renderer.domElement.clientWidth);
+    const x0 = Math.max(0, Math.floor(x * k)), y0 = Math.max(0, Math.floor(y * k));
+    const x1 = Math.min(pick.w, Math.ceil((x + w) * k)), y1 = Math.min(pick.h, Math.ceil((y + h) * k));
+    const bw = x1 - x0, bh = y1 - y0;
+    if (bw < 1 || bh < 1) return null;
+    const uv = new Uint8Array(bw * bh * 4), id = new Uint8Array(bw * bh * 4);
+    renderer.readRenderTargetPixels(pick.uv, x0, pick.h - y1, bw, bh, uv);
+    renderer.readRenderTargetPixels(pick.id, x0, pick.h - y1, bw, bh, id);
+    return { x0, y0, w: bw, h: bh, k, uv, id, mats: pick.mats.slice() };
+  }
+
+  // ---------------------------------------------------------------- wireframe over the model (owner 2026-11-30)
+  // Every mesh gets a twin on the same geometry and skeleton, drawn as lines over the shaded surface, so the wire
+  // follows the animation. A GLB holds triangles, so the wire shows triangles (a quad's diagonal included).
+  const wireMat = new THREE.MeshBasicMaterial({ wireframe: true, color: 0x06110d, transparent: true, opacity: 0.3, toneMapped: false, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  function setWire(on) {
+    st.wire = !!on;
+    if (st.wire && !st.wireObjs && st.root) {
+      st.wireObjs = [];
+      for (const mesh of st.meshes) {
+        const w = mesh.isSkinnedMesh ? new THREE.SkinnedMesh(mesh.geometry, wireMat) : new THREE.Mesh(mesh.geometry, wireMat);
+        if (mesh.isSkinnedMesh) { w.bind(mesh.skeleton, mesh.bindMatrix); w.frustumCulled = false; }
+        w.position.copy(mesh.position); w.quaternion.copy(mesh.quaternion); w.scale.copy(mesh.scale);
+        w.renderOrder = 4; w.castShadow = false; w.receiveShadow = false; w.userData.t4wire = true;
+        (mesh.parent || st.root).add(w);
+        st.wireObjs.push(w);
+      }
+    }
+    for (const w of st.wireObjs || []) w.visible = st.wire;
+    st.dirty = true;
   }
 
   // ---------------------------------------------------------------- skeleton overlay
@@ -562,6 +1192,7 @@ export function createViewer(host) {
     if (!st.mixer) return;
     const clipObj = st.clips.find((c) => c.name === name);
     if (!clipObj) return;
+    st.rest = false;
     const next = st.mixer.clipAction(clipObj);
     next.reset().setEffectiveWeight(1).play();
     if (st.action && st.action !== next) st.action.crossFadeTo(next, 0.25, false);
@@ -601,7 +1232,28 @@ export function createViewer(host) {
     st.dirty = true;
     return name;
   }
+  // The rest pose (owner 2026-11-29, the «Т-поза» button): every node goes back to the transform the file gave it, the
+  // clips stop. A clip started afterwards leaves it.
+  function applyRest() {
+    if (!st.root) return;
+    if (st.mixer) st.mixer.stopAllAction();
+    st.action = null;
+    st.root.traverse((o) => {
+      const r = o.userData.t4rest;
+      if (r) { o.position.copy(r.p); o.quaternion.copy(r.q); o.scale.copy(r.s); }
+    });
+    st.root.updateMatrixWorld(true);
+    st.dirty = true;
+    emit('clip', { name: null, paused: st.paused, rest: true });
+  }
+  function setRest(on) {
+    st.rest = !!on;
+    if (st.fx && st.fx.kind === 'build') return;            // the build effect ends in startDefaultClip, which honours it
+    if (st.rest) applyRest();
+    else if (st.root && !st.action) { const back = st.clipName; st.clipName = null; if (back && st.clips.some((c) => c.name === back)) playClip(back); else startDefaultClip(); }
+  }
   function startDefaultClip() {
+    if (st.rest) { applyRest(); return; }
     if (!st.clips.length || st.action) return;
     const pick = st.clips.find((c) => /idle/i.test(c.name)) || st.clips.find((c) => /walk/i.test(c.name)) || st.clips[0];
     playClip(pick.name);
@@ -628,6 +1280,14 @@ export function createViewer(host) {
       if (o.isSkinnedMesh) { o.frustumCulled = false; o.skeleton.bones.forEach((b) => bones.add(b)); }
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       o.userData.t4mats = mats;
+      o.layers.enable(1);                                   // the painter's picking pass draws layer 1 only
+      for (const m of mats) if (m && !pick.mats.includes(m)) pick.mats.push(m);
+      o.onBeforeRender = (r, sc, cam, geo, material, group) => {
+        if (material !== pickIdMat) return;
+        const m = mats[group ? group.materialIndex : 0] || mats[0];
+        pickIdMat.uniforms.uId.value = (pick.mats.indexOf(m) + 1) / 255;
+        pickIdMat.uniformsNeedUpdate = true;
+      };
       for (const m of mats) lookPatch(m);
       for (const m of mats) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) if (m[k]) m[k].anisotropy = maxAniso;
       for (const m of mats) {                               // a texture the file only points at (a path on the author's
@@ -647,6 +1307,7 @@ export function createViewer(host) {
       }
       verts += o.geometry.attributes.position.count;
       tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+      o.geometry.userData.t4needAo = true;
       if (!o.geometry.attributes.normal) {
         // The file has no normals (2026-11-16, the cow 4f11df96: an FBX without smoothing data; owner: «у каждого
         // полигона видны треугольники»): the loader then shades every face flat. Normals are built here - smooth
@@ -659,8 +1320,16 @@ export function createViewer(host) {
           else o.geometry.computeVertexNormals();
         } catch (e) { try { o.geometry.computeVertexNormals(); } catch (e2) { /* flat stays */ } }
         if (o.geometry.attributes.normal) for (const m of mats) if (m.flatShading) { m.flatShading = false; m.needsUpdate = true; }
-      }
+      } else fixWinding(o.geometry);
     });
+    for (const o of st.meshes) {                           // the vertex AO channel: white until it is baked
+      const n = o.geometry.attributes.position.count;
+      o.geometry.setAttribute('t4ao', new THREE.BufferAttribute(new Uint8Array(n).fill(255), 1, true));
+    }
+    scanTextures();
+    if (st.texWant) setTexSize(st.texWant);
+    applyChannels();
+    root.traverse((o) => { o.userData.t4rest = { p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }; });
     st.bones = [...bones];
     root.updateMatrixWorld(true);
     for (const m of st.meshes) if (m.isSkinnedMesh) m.skeleton.update();
@@ -679,7 +1348,8 @@ export function createViewer(host) {
     buildSkeleton();
     buildVoxels();
     applyMode();
-    const info = { rigged: !!rigged, verts, tris: Math.round(tris), bones: st.bones.length, clips: st.clips.map((c) => ({ name: c.name, duration: c.duration })) };
+    if (st.wire) setWire(true);
+    const info = { rigged: !!rigged, verts, tris: Math.round(tris), bones: st.bones.length, clips: st.clips.map((c) => ({ name: c.name, duration: c.duration })), tex: texInfo() };
     emit('model', info);
     if (!rigged) startScan();
     else if (intro === 'none') { setBonesVisible(st.showBones); startDefaultClip(); }
@@ -690,6 +1360,11 @@ export function createViewer(host) {
     return info;
   }
 
+  function texInfo() {
+    const T = st.tex;
+    return { native: T.native, size: T.size, sizes: T.sizes.slice(), channels: JSON.parse(JSON.stringify(T.channels)), shader: T.shader,
+      textures: T.textures || 0, aoMap: T.aoMap, aoBaked: st.aoBaked };
+  }
   async function load(url, { rigged = true, intro = 'fast', onProgress } = {}) {
     const token = ++st.token;
     if (st.abort) st.abort.abort();
@@ -709,6 +1384,7 @@ export function createViewer(host) {
     const dt = Math.min(clock.getDelta(), 0.1);
     const moving = !!st.fx || (st.mixer && st.action && !st.paused) || controls.autoRotate;
     if (st.mixer) st.mixer.update(dt);
+    if (moving) pick.dirty = true;
     tickFx(dt);
     const changed = controls.update();
     if (!moving && !changed && !st.dirty) return;
@@ -823,8 +1499,27 @@ export function createViewer(host) {
     playClip,
     previewClip,
     togglePause() { setPaused(!st.paused); },
+    setRest,
+    get rest() { return !!st.rest; },
+    setWire,
+    get wire() { return !!st.wire; },
+    // for the texture painter (paint.js): the renderer, the texture entries and the picker
+    get internals() {
+      return { THREE, renderer, camera, controls, pickAt, pickRect, get meshes() { return st.meshes; }, get tex() { return st.tex; }, get mats() { return pick.mats; },
+        get paused() { return st.paused; }, redraw() { st.dirty = true; }, invalidatePick() { pick.dirty = true; } };
+    },
     setMode(mode) { if (['pbr', 'clay', 'weights'].includes(mode)) { st.mode = mode; applyMode(); } },
     setLook,
+    setChannelView,
+    get channelView() { return st.view || null; },
+    setLight,
+    get lights() { return { ...st.lights }; },
+    setChannel,
+    get channels() { return { ...st.ch }; },
+    get tex() { return texInfo(); },
+    setTexSize(px) { st.texWant = Number(px) || 0; return setTexSize(px); },
+    bakeAO,
+    topology,
     get look() { return st.look; },
     get looks() { return Object.keys(LOOKS); },
     setBones(on) { st.showBones = !!on; if (!st.fx || st.fx.kind !== 'build') setBonesVisible(st.showBones); },

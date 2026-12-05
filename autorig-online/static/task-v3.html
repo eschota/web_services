@@ -29,9 +29,11 @@
             <button class="t4-btn" id="t4-new" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 20h14"/></svg><span data-t="b_new">New</span></button>
             <input type="file" id="t4-file" accept=".glb,.gltf,.fbx,.obj,.zip,.png,.jpg,.jpeg,.webp" hidden>
             <button class="t4-btn" id="t4-share" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg><span data-t="b_share">Share</span></button>
+            <button class="t4-btn ico" id="t4-tg" type="button" data-t-title="b_tg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4.5L3.5 11.2l5.6 2 2.1 6 3-4 4.3 3.2z"/><path d="M9.1 13.2l8.4-6.2"/></svg></button>
             <button class="t4-btn ico" id="t4-private" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
             <button class="t4-btn ico" id="t4-delete" type="button" hidden data-t-title="b_delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg></button>
             <button class="t4-btn primary" id="t4-dl" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14"/></svg><span data-t="b_download">Download</span></button>
+            <button class="t4-btn t4-agent" id="t4-agent" type="button" data-t-title="b_agent"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4.5M9.5 13v1.5M14.5 13v1.5M2.5 12.5v3M21.5 12.5v3"/><circle cx="12" cy="3.6" r="1" fill="currentColor" stroke="none"/></svg><span>AI Agent Skill &amp; MCP Server</span></button>
             <a class="t4-user" id="t4-user" href="/auth/login"></a>
         </nav>
     </header>
@@ -50,11 +52,10 @@
         <div class="t4-dock" id="t4-dock" hidden>
             <div class="t4-clips" id="t4-clips"></div>
             <div class="t4-modes" id="t4-modes">
-                <button class="t4-chipbtn on" data-mode="pbr" type="button" title="1" data-t="m_pbr">Textured</button>
-                <button class="t4-chipbtn" data-mode="clay" type="button" title="2" data-t="m_clay">Clay</button>
-                <button class="t4-chipbtn rig" data-mode="weights" type="button" title="3" data-t="m_weights">Weights</button>
-                <button class="t4-chipbtn rig" id="t4-bones" type="button" title="B" data-t="m_bones">Bones</button>
-                <button class="t4-chipbtn icon rig" id="t4-replay" type="button" data-t-title="replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg></button>
+                <button class="t4-chipbtn t4-tex" id="t4-texsize" type="button" hidden><b>2K</b></button>
+                <span class="t4-chs" id="t4-chs"></span>
+                <button class="t4-chipbtn rig" data-mode="weights" type="button" data-t="m_weights">Weights</button>
+                <button class="t4-chipbtn rig" id="t4-bones" type="button" data-t="m_bones">Bones</button>
                 <button class="t4-chipbtn icon" id="t4-reset" type="button" data-t-title="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
             </div>
             <div class="t4-modes t4-looks" id="t4-looks">
@@ -63,9 +64,17 @@
                 <button class="t4-chipbtn" data-look="game" type="button" data-t="l_game">Game</button>
                 <button class="t4-chipbtn" data-look="flat" type="button" data-t="l_flat">Flat</button>
                 <button class="t4-chipbtn" data-look="night" type="button" data-t="l_night">Night</button>
+                <i class="t4-sep" aria-hidden="true"></i>
+                <span class="t4-chs" id="t4-lts"></span>
             </div>
         </div>
-        <div class="t4-stats" id="t4-stats"></div>
+        <div class="t4-topbar" id="t4-topbar">
+            <div class="t4-topo" id="t4-topo" hidden></div>
+            <button class="t4-retopo-btn" id="t4-retopo" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5l8-4 8 4v9l-8 4-8-4z"/><path d="M4 7.5l8 4 8-4M12 11.5v9M8 5.5l8 4M16 5.5l-8 4"/></svg><span data-t="rt_btn">Retopology</span></button>
+            <button class="t4-retopo-btn t4-paint-btn" id="t4-paint" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5l5 5-8.2 8.2-5-5z"/><path d="M6.3 12.7c-2 .6-2.6 2.2-2.6 4.6 0 1-.5 1.8-1.2 2.3 3 .7 6.6.3 8.8-1.9"/></svg><span>Texture Painter</span></button>
+            <span class="t4-lods" id="t4-lods" hidden></span>
+        </div>
+        <section class="t4-rt" id="t4-rt" hidden aria-label="Retopology"></section>
 
         <aside class="t4-drawer" id="t4-drawer" hidden aria-label="Download">
             <header><b id="t4-drawer-title" data-t="dl_title">Download</b><button class="t4-x" id="t4-drawer-close" type="button" aria-label="Close">×</button></header>
@@ -81,5 +90,6 @@
 
     <script src="/static/js/funnel.js"></script>
     <script type="module" src="/static/js/t4/app.js"></script>
+    <script type="module" src="/static/js/t4/card.js"></script>
 </body>
 </html>

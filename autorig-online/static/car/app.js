@@ -31,20 +31,38 @@ Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, n
 sun.shadow.bias = -0.0004;
 scene.add(sun, sun.target);
 
-function gridTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
+function gridTexture() {                                     // one tile = 10 m: 1 m lines, a bright 10 m frame, 5 m cross
+  const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d');
-  g.fillStyle = '#232934'; g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = '#343c4a'; g.lineWidth = 2; g.strokeRect(0, 0, 256, 256);
-  g.strokeStyle = '#2b3240'; g.lineWidth = 1;
-  for (let i = 64; i < 256; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(200, 200); t.anisotropy = 8;
+  g.fillStyle = '#1d232d'; g.fillRect(0, 0, 512, 512);
+  g.fillStyle = '#222935'; g.fillRect(0, 0, 256, 256); g.fillRect(256, 256, 256, 256);   // a faint 5 m checker
+  g.strokeStyle = '#39424f'; g.lineWidth = 1.5;                                             // every metre
+  for (let i = 0; i <= 512; i += 51.2) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); }
+  g.strokeStyle = '#5d6b80'; g.lineWidth = 3;                                               // every 5 m
+  g.beginPath(); g.moveTo(256, 0); g.lineTo(256, 512); g.moveTo(0, 256); g.lineTo(512, 256); g.stroke();
+  g.strokeStyle = '#8fa2bd'; g.lineWidth = 5; g.strokeRect(0, 0, 512, 512);                 // every 10 m
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(200, 200); t.anisotropy = 16;
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 const groundMat = new THREE.MeshStandardMaterial({ map: gridTexture(), roughness: 0.95 });
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), groundMat);   // one tile = 10 m, minor lines 2.5 m
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+{                                                            // the straight: lane lines and distance marks
+  const white = new THREE.MeshBasicMaterial({ color: 0xe9eef5 }), amber = new THREE.MeshBasicMaterial({ color: 0xffc857 });
+  const strip = (x, z, w, l, m) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, l), m); q.rotation.x = -Math.PI / 2; q.position.set(x, 0.012, z); scene.add(q); };
+  for (let z = -20; z < 420; z += 6) strip(0, z + 1.5, 0.16, 3, white);                    // dashes: 3 m on, 3 m off
+  for (const x of [-3.6, 3.6]) strip(x, 200, 0.16, 440, white);                             // lane edges
+  for (let z = 0; z <= 400; z += 50) {
+    strip(0, z, 7.2, 0.35, amber);
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const g = c.getContext('2d'); g.fillStyle = '#ffc857'; g.font = 'bold 96px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(`${z}`, 128, 70);
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+    const lab = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.5), new THREE.MeshBasicMaterial({ map: tx, transparent: true }));
+    lab.rotation.x = -Math.PI / 2; lab.rotation.z = Math.PI; lab.position.set(-5.4, 0.014, z); scene.add(lab);
+  }
+}
 // the demo ground of the engine, as meshes (the same numbers as RC.demoGround)
 const propMat = new THREE.MeshStandardMaterial({ color: 0x3b4558, roughness: 0.9, side: THREE.DoubleSide, flatShading: true });
 function prism(poly, axis, from, to) {                     // a 2D profile [[a, y], ...] extruded along x or z

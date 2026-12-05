@@ -7,80 +7,45 @@
 # the only route these boxes have to the VPS.
 # Additive by design: a token this script does not know about is preserved, so
 # a list another operator set is never clobbered.
-param([string]$NodeName = $env:COMPUTERNAME, [switch]$WhatIfOnly, [string]$Models = '')
+param([string]$NodeName = $env:COMPUTERNAME, [switch]$WhatIfOnly)
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-# f5/f15/Raptor keep ComfyUI on D:, f12 on C:\AI.
-$models = $Models
-if (-not $models) {
-    $models = @('D:\ComfyUI_windows_portable\ComfyUI\models', 'C:\AI\ComfyUI_windows_portable\ComfyUI\models') |
-        Where-Object { Test-Path $_ } | Select-Object -First 1
-}
+$models = 'D:\ComfyUI_windows_portable\ComfyUI\models'
 $api = 'https://autorig.online/renderfin/api-render'
 $log = 'C:\ProgramData\AutoRig\fleet-ltx23\advertise.log'
 $blockFile = 'C:\ProgramData\AutoRig\fleet-ltx23\advertise_block.txt'
-New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null
 if ($NodeName -match '^F5') { $NodeName = 'f5' } elseif ($NodeName -match '^F15') { $NodeName = 'f15' }
-elseif ($NodeName -match '^WIN-HGEREJIMQDO|^WIN-5IO40PMGN0P') { $NodeName = 'f12' } elseif ($NodeName -match '^RYZEN-SERVER') { $NodeName = 'Raptor' }
 function Log($m) { Add-Content -Path $log -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ' + $m) -Encoding utf8 }
 function Has([string]$rel) { Test-Path (Join-Path $models $rel) }
-# FLUX 3 weights may sit on another drive that the box's extra_model_paths.yaml points at.
-$flux3Roots = @($models, 'X:\flux3\models', 'L:\flux3\models') | Where-Object { $_ -and (Test-Path $_) }
-function HasF3([string]$rel) { foreach ($r in $flux3Roots) { if (Test-Path (Join-Path $r $rel)) { return $true } }; return $false }
 
 $tokens = @()
-# Video is LTX-10Eros v1.4 since 2026-09-29 (owner): the full LTX 2.3 checkpoint
-# with its video and audio VAE inside, the Gemma 3 12B text encoder and the
-# author's DMD LoRA (without it the 9-step schedule smears the clip). The
-# historical tokens keep their names so saved graphs and callers do not break:
-# gen_animation_by_url (default video), _ltx23, _ltx10eros, _ltx25 and both HQ
-# names all run the same single-stage 10Eros graph. LTX-2.5 files no longer
-# advertise anything.
-$ltxTokens = @('gen_animation_ltx25_by_url.json', 'gen_animation_by_url.json',
-               'gen_animation_ltx23_by_url.json', 'gen_animation_ltx10eros_by_url.json',
-               'gen_animation_ltx25_hq_by_url.json', 'gen_animation_hq_by_url.json')
-if ((Has 'checkpoints\ltx10eros_v14_2989669.safetensors') -and
+# LTXV 13B 0.9.8 distilled - the tier that already fans out.
+if ((Has 'checkpoints\ltxv-13b-0.9.8-distilled-fp8.safetensors') -and (Has 'clip\t5xxl_fp8_e4m3fn.safetensors')) { $tokens += 'gen_animation_by_url.json' }
+# LTX-2 19B distilled: the checkpoint carries its own text encoder and audio
+# VAE; the template hard-codes the static camera LoRA and the Gemma encoder.
+if ((Has 'checkpoints\ltx-2-19b-distilled-fp8.safetensors') -and
+    (Has 'loras\ltx-2-19b-lora-camera-control-static.safetensors') -and
+    (Has 'text_encoders\gemma_3_12B_it_fp4_mixed.safetensors')) { $tokens += 'gen_animation_hq_by_url.json' }
+# LTX 2.3 distilled 1.1 is transformer-only, so every companion file must be here.
+if ((Has 'diffusion_models\ltx-2.3-22b-distilled-1.1_transformer_only_fp8_scaled.safetensors') -and
+    (Has 'text_encoders\ltx-2.3_text_projection_bf16.safetensors') -and
     (Has 'text_encoders\gemma_3_12B_it_fp4_mixed.safetensors') -and
-    (Has 'loras\ltx10eros_v14_dmd_lora_2989633.safetensors')) { $tokens += $ltxTokens }
-# MiniMax H3 line: the H3 Eros Max transformer (owner, 2026-09-29) with the stock
-# H3 text encoder, both VAEs and the 4-step turbo LoRA.
-$h3Tokens = @('gen_video_minimax_h3_by_url.json')
-if ((Has 'diffusion_models\h3ErosMax_beta5_3185144.safetensors') -and
-    (Has 'text_encoders\qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors') -and
-    (Has 'vae\minimax_h3_video_vae_fp16.safetensors') -and
-    (Has 'vae\minimax_h3_audio_vae_fp32.safetensors') -and
-    (Has 'loras\minimax_h3_fl2v_turbo_4step_v1.2_768p_comfyui_bf16.safetensors')) { $tokens += $h3Tokens }
+    (Has 'vae\LTX23_video_vae_bf16.safetensors') -and
+    (Has 'vae\LTX23_audio_vae_bf16.safetensors')) { $tokens += 'gen_animation_ltx23_by_url.json' }
+# 10Eros is a full checkpoint on the same 2.3 base.
+if ((Has 'checkpoints\ltx10eros_v14_2989669.safetensors') -and
+    (Has 'text_encoders\gemma_3_12B_it_fp4_mixed.safetensors')) { $tokens += 'gen_animation_ltx10eros_by_url.json' }
 # FLUX.2 klein image pair.
 if ((Has 'diffusion_models\flux-2-klein-4b.safetensors') -and
     (Has 'text_encoders\qwen_3_4b_fp4_flux2.safetensors') -and
     (Has 'vae\flux2-vae.safetensors')) { $tokens += @('gen_image_flux2_klein.json','gen_image_flux2_klein_edit.json') }
-# FLUX 3 Image Klein edit (owner, 2026-10-16): needs ComfyUI >= 0.41 (CLIPLoader type flux3).
-# The int8 distilled UNet, the 4B Qwen3-VL int8 encoder and the flux2 VAE.
-if ((HasF3 'diffusion_models\flux3_image_klein_sd_int8_convrot.safetensors') -and
-    (HasF3 'text_encoders\qwen3vl_4b_int8_convrot.safetensors') -and
-    (HasF3 'vae\flux2-vae.safetensors')) { $tokens += 'flux3_klein_edit_multi.json' }
-# SDXL/Pony (CyberRealistic Pony) was retired on 2026-09-23: gen_image_sdxl.json
-# is no longer advertised; list it in advertise_block.txt to strip an old entry.
-# Z-Image Turbo is the fast image tier: plain text-to-image, the T-pose render
-# and legacy typed modes all schedule as gen_image.json, and the Fun ControlNet
-# Union patch serves pose/depth/canny/inpaint. The enhancement and Qwen-Image
-# jobs ride the canny token, so it needs the same files.
-if ((Has 'diffusion_models\z_image_turbo_fp8_e4m3fn.safetensors') -and
-    (Has 'text_encoders\qwen_3_4b.safetensors') -and
-    (Has 'vae\ae.safetensors') -and
-    (Has 'model_patches\Z-Image-Turbo-Fun-Controlnet-Union-2.1-2602-8steps.safetensors')) {
-    $tokens += @('gen_image.json','gen_image_control_pose.json','gen_image_control_depth.json','gen_image_control_canny.json')
+# SDXL/Pony text-to-image (CyberRealistic Pony v18). Civitai and Hugging Face
+# name the same file differently and renderfin accepts either name; Raptor
+# keeps it in the fleet store that extra_model_paths.yaml adds.
+$sdxl = @('CyberRealisticPony_V18.0_F16.safetensors', 'cyberrealisticPony_v180Coreshift_2764472.safetensors')
+if (@($sdxl | Where-Object { (Has ('checkpoints\' + $_)) -or (Test-Path ('X:\FleetModels\checkpoints\' + $_)) }).Count -gt 0) {
+    $tokens += 'gen_image_sdxl.json'
 }
-# ControlNet maps (the /api/controlnet jobs): only the preprocessor node pack is
-# needed; its annotator weights download on first use. Until 2026-09-26 only f12
-# advertised these, and with f12 offline every map job sat blocked.
-if (Test-Path (Join-Path (Split-Path $models) 'custom_nodes\comfyui_controlnet_aux')) {
-    $tokens += @('gen_control_depth.json','gen_control_pose.json','gen_control_canny.json','gen_control_normal.json')
-}
-# Krea 2 Turbo is the quality tier with the live LoRA ecosystem.
-if ((Has 'diffusion_models\krea2_turbo_fp8_scaled.safetensors') -and
-    (Has 'text_encoders\qwen3vl_4b_fp8_scaled.safetensors') -and
-    (Has 'vae\qwen_image_vae.safetensors')) { $tokens += 'gen_image_krea2.json' }
 
 # Having the files is not the same as being able to run them: measurement
 # settles that. Names listed one per line in advertise_block.txt are stripped
@@ -101,11 +66,7 @@ catch { Log ('dashboard read failed: ' + $_.Exception.Message); exit 1 }
 $me = $dash.servers | Where-Object { $_.render_server_name -eq $NodeName }
 if (-not $me) { Log "$NodeName is not registered; refusing to invent an entry"; exit 1 }
 $have = @($me.available_workflows)
-# Video tokens follow the files both ways (2026-09-29): a token of the LTX or H3
-# line that the files on disk no longer justify is withdrawn, so a box never
-# advertises a model it cannot load. Every other token stays additive.
-$videoTokens = @($ltxTokens + $h3Tokens)
-$keep = @($have | Where-Object { $blocked -notcontains $_ -and ($videoTokens -notcontains $_ -or $tokens -contains $_) })
+$keep = @($have | Where-Object { $blocked -notcontains $_ })
 $add = @($tokens | Where-Object { $keep -notcontains $_ })
 $new = @($keep + $add)
 if (-not (Compare-Object $new $have)) { Log "$NodeName already advertises exactly what it should"; exit 0 }

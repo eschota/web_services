@@ -1,3 +1,7 @@
+# autorig-agent-api: AI agents upload a 3D model with one request, no account and no key:
+#   curl -F "file=@model.glb" https://autorig.online/api/agent/tasks
+# Guide: https://autorig.online/llms.txt   MCP: https://autorig.online/mcp
+#
 # AutoRig Online robots.txt
 #
 # AI/search crawlers are allowed to discover public pages and media previews,
@@ -18,6 +22,11 @@ Allow: /api/video/
 Allow: /skill.md
 Allow: /llm.txt
 Allow: /llms.txt
+Allow: /api/agent
+Allow: /mcp
+Allow: /.well-known/mcp
+Allow: /.well-known/api-catalog
+Allow: /openapi.json
 Disallow: /m$
 Disallow: /m/
 Disallow: /m?
@@ -43,6 +52,11 @@ Allow: /faq
 Allow: /skill.md
 Allow: /llm.txt
 Allow: /llms.txt
+Allow: /api/agent
+Allow: /mcp
+Allow: /.well-known/mcp
+Allow: /.well-known/api-catalog
+Allow: /openapi.json
 
 # Format-specific landing pages
 Allow: /glb-auto-rig

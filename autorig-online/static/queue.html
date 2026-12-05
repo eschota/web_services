@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#07080f">
+<title>Queue · autorig</title>
+<style>
+  :root { --bar: 78px; --gap: 8px; color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #07080f; color: #e8eaf6;
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; height: 100dvh; }
+
+  header { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top) + 6px) 10px 6px;
+    background: linear-gradient(#0b0d19, rgba(11,13,25,0)); }
+  .count { font: 700 15px system-ui; }
+  .meta { flex: 1 1 auto; min-width: 0; font-size: 11px; opacity: .72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qstate { font-size: 11px; opacity: .8; white-space: nowrap; }
+  .qdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #22c55e; margin-right: 4px;
+    animation: beat 1.6s ease-in-out infinite; }
+  @keyframes beat { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+
+  main { position: relative; flex: 1 1 auto; min-height: 0; touch-action: pan-y; overflow: hidden; }
+  .stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .stage img, .stage video { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; }
+  .stage.slide-left { animation: sl .22s ease-out; }
+  .stage.slide-right { animation: sr .22s ease-out; }
+  @keyframes sl { from { transform: translateX(28%); opacity: .25; } }
+  @keyframes sr { from { transform: translateX(-28%); opacity: .25; } }
+  .edge { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 88px; border: 0;
+    background: rgba(255,255,255,.06); color: #fff; font-size: 22px; border-radius: 12px; opacity: .55; }
+  .edge:active { opacity: 1; }
+  .edge.prev { left: 4px; } .edge.next { right: 4px; }
+  .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+    padding: 24px; opacity: .7; }
+  .chip { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 20px); }
+  .chip span { padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,.55); font-size: 11px; }
+  .spin { width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.25); border-top-color: #22c55e;
+    border-radius: 50%; animation: turn .9s linear infinite; display: inline-block; vertical-align: -2px; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+
+  .strip { flex: 0 0 auto; display: flex; gap: 4px; padding: 4px 6px; overflow-x: auto; scrollbar-width: none;
+    scroll-behavior: smooth; overscroll-behavior-x: contain; cursor: grab; touch-action: pan-x;
+    background: #0a0c16; }
+  .strip::-webkit-scrollbar { display: none; }
+  .strip button { flex: 0 0 auto; width: 46px; height: 46px; padding: 0; border: 1px solid rgba(255,255,255,.12);
+    border-radius: 8px; overflow: hidden; background: #11131f; }
+  .strip button.on { border-color: #6366f1; box-shadow: 0 0 0 2px rgba(99,102,241,.45); }
+  /* posted = green, waiting in the deferred queue = red; the same on every device */
+  .strip button.posted { border-color: #22c55e; }
+  .strip button.queued { border-color: #ef4444; }
+  .strip button.posted::after, .strip button.queued::after { content: ''; position: absolute; right: 2px; top: 2px;
+    width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(0,0,0,.6); }
+  .strip button.posted::after { background: #22c55e; }
+  .strip button.queued::after { background: #ef4444; }
+  .strip button { position: relative; }
+  .strip button video { width: 100%; height: 100%; object-fit: cover; display: block; background: #0b0c18; }
+  #stage.posted { box-shadow: inset 0 0 0 3px rgba(34,197,94,.75); }
+  #stage.queued { box-shadow: inset 0 0 0 3px rgba(239,68,68,.75); }
+  .chip span.posted { background: rgba(34,197,94,.85); }
+  .chip span.queued { background: rgba(239,68,68,.85); }
+  .strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* A clip's input picture, right above the selected clip in the ribbon. */
+  .srcrow { flex: 0 0 auto; position: relative; height: 0; background: #0a0c16; transition: height .15s; }
+  .srcrow.on { height: 56px; }
+  .srcrow:not(.on) button { display: none; }
+  .srcrow button { position: absolute; bottom: 4px; width: 46px; height: 46px; padding: 0; border-radius: 8px;
+    overflow: hidden; background: #11131f; border: 1px dashed rgba(250,204,21,.7); transition: left .12s; }
+  .srcrow button.on { border: 1px solid #6366f1; box-shadow: 0 0 0 2px rgba(99,102,241,.45); }
+  .srcrow button img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .srcrow button i { position: absolute; left: 0; right: 0; bottom: 0; font: 700 7px system-ui; font-style: normal;
+    background: rgba(0,0,0,.65); color: #fde68a; text-align: center; letter-spacing: .02em; }
+  .srcrow button::before { content: ''; position: absolute; left: 50%; bottom: -5px; width: 1px; height: 5px; background: rgba(250,204,21,.7); }
+
+  nav { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap);
+    padding: var(--gap) var(--gap) calc(env(safe-area-inset-bottom) + var(--gap)); background: #0a0c16; }
+  nav button { height: var(--bar); border: 0; border-radius: 14px; color: #fff; font: 600 12px system-ui;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; background: #1c2030; }
+  nav button:disabled { opacity: .4; }
+  nav button:active { transform: scale(.97); }
+  nav button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #reseed { background: #334155; }
+  #post { background: #4f46e5; }
+  #later { background: #b91c1c; }
+  #sound { background: #1c2030; }
+  nav button.done { background: #15803d; }
+
+  .sheet { position: fixed; inset: 0; z-index: 8; display: none; align-items: flex-end; background: rgba(0,0,0,.6); }
+  .sheet.on { display: flex; }
+  .sheet > div { width: 100%; max-height: 70vh; overflow-y: auto; padding: 14px 14px calc(env(safe-area-inset-bottom) + 14px);
+    background: #11131f; border-radius: 16px 16px 0 0; }
+  .sheet h3 { margin: 0 0 10px; font-size: 14px; }
+  .sheet button { width: 100%; height: 54px; margin-bottom: 8px; border: 0; border-radius: 12px; background: #1c2030;
+    color: #fff; font: 600 14px system-ui; }
+  .sheet button.all { background: #4f46e5; }
+  .toast { position: fixed; left: 50%; bottom: calc(var(--bar) + env(safe-area-inset-bottom) + 66px);
+    transform: translateX(-50%); max-width: 92vw; padding: 10px 14px; border-radius: 12px; background: rgba(15,17,28,.96);
+    border: 1px solid rgba(255,255,255,.14); font-size: 13px; text-align: center; opacity: 0; pointer-events: none;
+    transition: opacity .18s; z-index: 5; }
+  .toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <span class="count" id="count">…</span>
+  <span class="meta" id="meta"></span>
+  <span class="qstate" id="qstate"></span>
+</header>
+
+<main id="stage">
+  <div class="stage" id="media"></div>
+  <div class="chip" id="chips"></div>
+  <button class="edge prev" id="prev" aria-label="Previous">‹</button>
+  <button class="edge next" id="next" aria-label="Next">›</button>
+</main>
+
+<div class="srcrow" id="srcrow"><button id="srcbtn" aria-label="Input picture of this clip"></button></div>
+<div class="strip" id="strip"></div>
+
+<nav>
+  <button id="reseed"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor"/></svg>New seed</button>
+  <button id="post"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 12l6-6 6 6"/></svg>Submit</button>
+  <button id="later"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>Queue</button>
+  <button id="sound"><svg viewBox="0 0 24 24" id="soundIcon"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>Sound</button>
+</nav>
+
+<div class="sheet" id="sheet"><div><h3 id="sheetTitle">New seed</h3><div id="sheetBody"></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+  // The phone's gallery of finished renders: swipe through them, give one a new
+  // seed, post it now or drop it into the deferred queue. Pages come from
+  // /api/ai/queue/items, so it goes as deep as the farm's ledger.
+  const PAGE = 24;
+  const $ = id => document.getElementById(id);
+  const items = [];
+  let index = 0, total = 0, loading = false, hasMore = true, sound = false;
+  // Owner 2026-10-01: a clip's input picture sits above it; tapped, it becomes
+  // the current file and every button acts on it.
+  let onSource = false;
+  const sourceOf = item => {
+    if (!item || item.kind_string !== 'video' || !item.source_url_string) return null;
+    if (!item._src || item._src.base !== item.source_url_string) {
+      item._src = {task_id_string: item.source_task_id_string || '', url_string: item.source_url_string,
+        kind_string: 'image', seed_int: item.source_seed_int || 0, prompt_string: item.source_prompt_string || '',
+        box_string: 'input picture', at_unix_float: item.at_unix_float, is_source: true,
+        reseedable: !!item.source_reseed_bool, base: item.source_url_string};
+    }
+    return item._src;
+  };
+  const current = () => (onSource && sourceOf(items[index])) || items[index];
+  const marks = new Map();          // task id -> 'posted' | 'queued' (this device, at once)
+  const serverMarks = new Map();    // media url -> 'posted' | 'queued' (the server's own truth)
+  const markOf = item => (item && (serverMarks.get(item.url_string) || marks.get(item.task_id_string))) || '';
+  try { (JSON.parse(localStorage.getItem('queue.marks') || '[]') || []).forEach(([k, v]) => marks.set(k, v)); } catch (_) {}
+  const saveMarks = () => { try { localStorage.setItem('queue.marks', JSON.stringify([...marks].slice(-400))); } catch (_) {} };
+
+  const toast = (text, ms = 3200) => {
+    const box = $('toast');
+    box.textContent = text;
+    box.classList.add('on');
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => box.classList.remove('on'), ms);
+  };
+
+  async function api(path, body) {
+    const options = {credentials: 'same-origin'};
+    if (body) { options.method = 'POST'; options.headers = {'Content-Type': 'application/json'}; options.body = JSON.stringify(body); }
+    const response = await fetch(path, options);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        throw new Error(String((data.detail || {}).message_string || 'the server refused that'));
+      }
+      const detail = data.detail || {};
+      throw new Error(detail.message_string || detail.error_string || ('HTTP ' + response.status));
+    }
+    return data;
+  }
+
+  /** What is already posted and what waits in the deferred queue, from the server. */
+  async function loadMarks() {
+    try {
+      const data = await api('/api/ai/queue/marks');
+      serverMarks.clear();
+      (data.posted_array || []).forEach(url => serverMarks.set(url, 'posted'));
+      (data.queued_array || []).forEach(url => { if (!serverMarks.has(url)) serverMarks.set(url, 'queued'); });
+      if (items.length) draw(0);
+    } catch (_) { /* the local marks still colour what this phone did */ }
+  }
+
+  async function loadPage() {
+    if (loading || !hasMore) return;
+    loading = true;
+    try {
+      const data = await api('/api/ai/queue/items?limit=' + PAGE + '&offset=' + items.length);
+      (data.items_array || []).forEach(item => items.push(item));
+      total = data.total_int || items.length;
+      hasMore = !!data.has_more_bool;
+      const queue = data.queue_object || {};
+      $('qstate').innerHTML = (queue.running_int ? '<i class="qdot"></i>' : '') +
+        (queue.running_int || 0) + ' rendering · ' + (queue.queued_int || 0) + ' queued';
+      if (!items.length) $('media').innerHTML = '<div class="empty">Nothing finished in the queue yet.<br>Open /nodes, render something, then come back.</div>';
+      else if (!$('media').firstChild) draw(0);
+      strip(true);
+    } catch (error) {
+      toast('Could not read the queue: ' + error.message, 6000);
+    } finally { loading = false; }
+  }
+
+  function draw(direction) {
+    if (!sourceOf(items[index])) onSource = false;
+    const item = current();
+    if (!item) return;
+    const host = $('media');
+    host.innerHTML = '';
+    host.classList.remove('slide-left', 'slide-right');
+    if (direction) { void host.offsetWidth; host.classList.add(direction > 0 ? 'slide-left' : 'slide-right'); }
+    let media;
+    if (item.kind_string === 'video') {
+      media = document.createElement('video');
+      media.src = item.url_string;
+      media.loop = true; media.playsInline = true; media.autoplay = true; media.muted = !sound;
+      media.play().catch(() => {});
+    } else if (item.kind_string === 'audio') {
+      media = document.createElement('audio');
+      media.src = item.url_string; media.controls = true; media.style.width = '80%';
+    } else {
+      media = document.createElement('img');
+      media.src = item.url_string;
+      media.decoding = 'async';
+    }
+    host.appendChild(media);
+    [items[index + 1], items[index + 2]].forEach(next => {
+      if (next && next.kind_string === 'image') { const pre = new Image(); pre.src = next.url_string; }
+    });
+    $('count').textContent = (index + 1) + ' / ' + (total || items.length);
+    const when = item.at_unix_float ? new Date(item.at_unix_float * 1000).toLocaleString() : '';
+    $('meta').textContent = [when, item.box_string, item.seed_int ? 'seed ' + item.seed_int : ''].filter(Boolean).join(' · ');
+    const mark = markOf(item);
+    $('stage').classList.toggle('posted', mark === 'posted');
+    $('stage').classList.toggle('queued', mark === 'queued');
+    $('chips').innerHTML = (item.summary_bool ? '<span>🎬 ALL ' + (item.shots_int || 0) + ' SCENES · joined</span>' :
+      item.is_source ? '<span>🖼 input picture of the clip' + (item.reseedable ? '' : ' · not rendered here, no new seed') + '</span>' :
+      item.kind_string === 'video' ? '<span>video</span>' : '') +
+      (mark === 'posted' ? '<span class="posted">✓ posted</span>'
+        : mark === 'queued' ? '<span class="queued">⏱ in the queue</span>' : '') +
+      (item.pending_bool ? '<span><i class="spin"></i> new seed rendering…</span>' : '');
+    $('post').classList.toggle('done', mark === 'posted');
+    $('later').classList.toggle('done', mark === 'queued');
+    $('reseed').disabled = !!(item.is_source && !item.reseedable);
+    $('prev').disabled = index <= 0;
+    $('next').disabled = index >= items.length - 1 && !hasMore;
+    strip();
+    if (index >= items.length - 4) loadPage();
+  }
+
+  /** A cell draws itself only when the ribbon brings it near. */
+  const cells = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      const button = entry.target;
+      cells.unobserve(button);
+      const item = items[Number(button.dataset.at)];
+      if (!item || button.firstElementChild) return;
+      if (item.kind_string === 'audio') { button.textContent = '♪'; return; }
+      // No .jpg is written beside a render, so a clip draws its own first frame.
+      const media = document.createElement(item.kind_string === 'video' ? 'video' : 'img');
+      if (item.kind_string === 'video') {
+        media.src = item.url_string + '#t=0.1';
+        media.muted = true; media.playsInline = true; media.preload = 'metadata';
+      } else {
+        media.loading = 'lazy';
+        media.src = item.url_string;
+      }
+      media.onerror = () => { media.remove(); button.textContent = Number(button.dataset.at) + 1; };
+      button.textContent = '';
+      button.appendChild(media);
+    });
+  }, {root: null, rootMargin: '600px 800px'});
+
+  function strip(keepScroll) {
+    // A ribbon: every file loaded so far, scrolled with the wheel or dragged,
+    // and the next page arrives when its end comes into view.
+    const host = $('strip');
+    const left = host.scrollLeft;
+    host.innerHTML = '';
+    items.forEach((item, position) => {
+      const button = document.createElement('button');
+      button.className = [position === index ? 'on' : '', markOf(item)].filter(Boolean).join(' ');
+      button.textContent = position + 1;
+      button.dataset.at = position;
+      // The picture is fetched when the cell nears the screen (see cells below).
+      cells.observe(button);
+      button.onclick = () => { index = position; onSource = false; draw(0); };
+      host.appendChild(button);
+    });
+    if (keepScroll) { host.scrollLeft = left; placeSource(); return; }
+    const selected = host.querySelector('button.on');
+    if (selected) selected.scrollIntoView({inline: 'center', block: 'nearest'});
+    placeSource();
+    setTimeout(placeSource, 350);   // after the smooth scroll settles
+  }
+
+  /** The input picture of the selected clip, right above it in the ribbon. */
+  function placeSource() {
+    const row = $('srcrow'), button = $('srcbtn');
+    const source = sourceOf(items[index]);
+    const cell = $('strip').querySelector('button.on');
+    if (!source || !cell) { row.classList.remove('on'); return; }
+    row.classList.add('on');
+    button.classList.toggle('on', onSource);
+    if (button.dataset.url !== source.url_string) {
+      button.dataset.url = source.url_string;
+      button.innerHTML = '';
+      const picture = document.createElement('img');
+      picture.src = /^https:\/\/(autorig\.online|image\.civitai\.)/.test(source.url_string)
+        ? '/api/ai/thumb?w=120&url=' + encodeURIComponent(source.url_string) : source.url_string;
+      picture.onerror = () => { picture.onerror = null; picture.src = source.url_string; };
+      button.appendChild(picture);
+      const tag = document.createElement('i');
+      tag.textContent = 'INPUT';
+      button.appendChild(tag);
+    }
+    const strip = $('strip');
+    button.style.left = Math.max(2, Math.min(innerWidth - 50, cell.offsetLeft - strip.scrollLeft)) + 'px';
+  }
+  $('srcbtn').onclick = () => { onSource = !onSource; draw(0); };
+  $('strip').addEventListener('scroll', () => requestAnimationFrame(placeSource), {passive: true});
+  addEventListener('resize', placeSource);
+
+  // The wheel (and a trackpad's sideways swipe) runs the ribbon along.
+  $('strip').addEventListener('wheel', event => {
+    const by = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    if (!by) return;
+    event.preventDefault();
+    $('strip').scrollLeft += by;
+  }, {passive: false});
+
+  // And it can be dragged with a finger or the mouse.
+  (() => {
+    const host = $('strip');
+    let down = false, x = 0, from = 0, moved = 0;
+    host.addEventListener('pointerdown', event => {
+      down = true; moved = 0; x = event.clientX; from = host.scrollLeft;
+      host.style.cursor = 'grabbing';
+    });
+    host.addEventListener('pointermove', event => {
+      if (!down) return;
+      const by = event.clientX - x;
+      moved = Math.max(moved, Math.abs(by));
+      if (moved > 6) { host.style.scrollBehavior = 'auto'; host.scrollLeft = from - by; }
+    });
+    const up = () => { down = false; host.style.cursor = 'grab'; host.style.scrollBehavior = ''; };
+    host.addEventListener('pointerup', up);
+    host.addEventListener('pointercancel', up);
+    host.addEventListener('pointerleave', up);
+    // A drag is not a tap: swallow the click that ends one.
+    host.addEventListener('click', event => { if (moved > 6) { event.stopPropagation(); event.preventDefault(); } }, true);
+    // The end of the ribbon pulls the next page.
+    host.addEventListener('scroll', () => {
+      if (host.scrollLeft + host.clientWidth > host.scrollWidth - 240) loadPage();
+    }, {passive: true});
+  })();
+
+  const go = step => {
+    const next = index + step;
+    if (next < 0 || next >= items.length) { if (next >= items.length) loadPage(); return; }
+    index = next;
+    onSource = false;
+    draw(step);
+  };
+  $('prev').onclick = () => go(-1);
+  $('next').onclick = () => go(1);
+  addEventListener('keydown', event => {
+    if (event.key === 'ArrowLeft') go(-1);
+    if (event.key === 'ArrowRight') go(1);
+  });
+
+  // Swipe: a horizontal drag of a third of the screen (or a flick) moves one.
+  let x0 = null, y0 = null, t0 = 0;
+  const stage = $('stage');
+  stage.addEventListener('touchstart', event => {
+    if (event.touches.length !== 1) return;
+    x0 = event.touches[0].clientX; y0 = event.touches[0].clientY; t0 = Date.now();
+  }, {passive: true});
+  stage.addEventListener('touchend', event => {
+    if (x0 == null) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - x0, dy = touch.clientY - y0, dt = Date.now() - t0;
+    x0 = null;
+    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
+    if (Math.abs(dx) > innerWidth / 4 || (dt < 400 && Math.abs(dx) > 60)) go(dx < 0 ? 1 : -1);
+  }, {passive: true});
+
+  $('sound').onclick = () => {
+    sound = !sound;
+    $('sound').classList.toggle('done', sound);
+    $('soundIcon').innerHTML = sound
+      ? '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>'
+      : '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>';
+    const media = $('media').querySelector('video');
+    if (media) { media.muted = !sound; if (sound) media.play().catch(() => {}); }
+    toast(sound ? 'Sound on' : 'Sound off', 1200);
+  };
+
+  // The rating the editor would have picked for this file, from its prompt.
+  const rating = text => /porn|xxx|hentai|\bsex|cum\b|cumshot|penis|pussy|vagina|blowjob|nsfw|eros\b|nipple|orgasm|semen|spread/i.test(text) ? 'XXX'
+    : /nude|naked|topless|lewd|erotic|lingerie|boob|breast|ass\b|butt/i.test(text) ? 'X' : 'R';
+
+  async function send(path, kind) {
+    const item = current();
+    if (!item) return;
+    const button = $(kind === 'queued' ? 'later' : 'post');
+    button.disabled = true;
+    try {
+      const data = await api(path, {media_url_string: item.url_string,
+        prompt_string: item.prompt_string || '', tags_array: ['autorig', item.kind_string],
+        nsfw_level_string: rating(item.prompt_string || ''), seed_int: item.seed_int || 0});
+      if (data.limited_bool) { toast(data.reason_string || 'Civitai daily limit reached', 6000); return; }
+      marks.set(item.task_id_string, kind);
+      serverMarks.set(item.url_string, kind);
+      saveMarks();
+      toast(kind === 'queued'
+        ? 'In the queue: ' + (data.queued_int || 1) + ' waiting, next post in ~' + Math.max(1, Math.round((data.wait_seconds_int || 0) / 60)) + ' min'
+        : 'Posting to Civitai now — it runs in the background');
+      draw(0);
+    } catch (error) {
+      toast('Did not go: ' + error.message, 6000);
+    } finally { button.disabled = false; }
+  }
+  // No admin session: the owner's own site, and only this farm's own files.
+  $('post').onclick = () => send('/api/ai/queue/post', 'posted');
+  $('later').onclick = () => send('/api/ai/queue/later', 'queued');
+
+  function sheet(title, rows) {
+    $('sheetTitle').textContent = title;
+    const body = $('sheetBody');
+    body.innerHTML = '';
+    rows.forEach(row => {
+      const button = document.createElement('button');
+      button.textContent = row.text;
+      if (row.all) button.className = 'all';
+      button.onclick = () => { $('sheet').classList.remove('on'); row.run(); };
+      body.appendChild(button);
+    });
+    $('sheet').classList.add('on');
+  }
+  $('sheet').onclick = event => { if (event.target === $('sheet')) $('sheet').classList.remove('on'); };
+
+  async function graphReseed(item, sceneIndex) {
+    try {
+      const data = await api('/api/ai/queue/graph-reseed', {graph_id_string: item.graph_id_string,
+        node_id_string: item.node_id_string, index_int: sceneIndex});
+      toast(data.message_string || 'Marked for a new seed', 5000);
+    } catch (error) { toast('Did not mark: ' + error.message, 6000); }
+  }
+
+  $('reseed').onclick = async () => {
+    const item = current();
+    if (!item) return;
+    if (item.is_source && !item.reseedable) { toast('This picture was not rendered on the farm — no new seed for it', 5000); return; }
+    if (item.summary_bool) {
+      // A joined film: every scene, or just one of them.
+      const rows = [{text: 'New seed for EVERY scene (' + (item.shots_int || 0) + ')', all: true,
+                     run: () => graphReseed(item, -1)}];
+      for (let scene = 0; scene < (item.shots_int || 0) && scene < 40; scene += 1) {
+        rows.push({text: 'Only scene ' + (scene + 1), run: () => graphReseed(item, scene)});
+      }
+      sheet('New seed · ' + (item.label_string || 'joined clip'), rows);
+      return;
+    }
+    const button = $('reseed');
+    button.disabled = true;
+    try {
+      const data = await api('/api/ai/queue/reseed', {task_id_string: item.task_id_string});
+      const fresh = {task_id_string: data.task_id_string, url_string: data.output_url_string,
+                     kind_string: data.kind_string || item.kind_string, at_unix_float: Date.now() / 1000,
+                     box_string: '', seed_int: data.seed_int, prompt_string: item.prompt_string,
+                     pending_bool: true};
+      if (item.is_source) {
+        // The clip keeps its place; its input picture becomes the new take.
+        const clip = items[index];
+        Object.assign(fresh, {kind_string: 'image', is_source: true, reseedable: true, box_string: 'input picture',
+                              base: clip.source_url_string});
+        clip._src = fresh;
+      } else {
+        // The take it replaces is retired, not kept beside the new one.
+        items.splice(index, 1, fresh);
+      }
+      draw(0);
+      toast('New seed ' + data.seed_int + ' — rendering');
+      watch(fresh);
+    } catch (error) {
+      toast('New seed did not start: ' + error.message, 6000);
+    } finally { button.disabled = false; }
+  };
+
+  async function watch(entry) {
+    for (let step = 0; step < 240; step += 1) {
+      await new Promise(resolve => setTimeout(resolve, 5000));
+      let data;
+      try { data = await api('/api/ai/queue/task/' + entry.task_id_string); } catch (_) { continue; }
+      if (data.failed_bool) {
+        entry.pending_bool = false;
+        toast('That render failed: ' + (data.error_string || 'no reason given'), 6000);
+        if (current() === entry) draw(0);
+        return;
+      }
+      if (data.done_bool && data.url_string) {
+        entry.pending_bool = false;
+        entry.url_string = data.url_string;
+        entry.box_string = entry.is_source ? 'input picture · new seed' : (data.box_string || '');
+        if (entry.is_source) {
+          // Shown above the clip from now on.
+          const clip = items.find(row => row._src === entry);
+          if (clip) { clip.source_url_string = data.url_string; clip.source_task_id_string = entry.task_id_string;
+                      clip.source_seed_int = entry.seed_int; entry.base = data.url_string; }
+          const button = $('srcbtn'); if (button) button.dataset.url = '';
+        }
+        if (current() === entry) draw(0);
+        else toast('A new seed is ready');
+        return;
+      }
+    }
+  }
+
+  loadPage();
+  setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      const data = await api('/api/ai/queue/items?limit=1&offset=0');
+      const queue = data.queue_object || {};
+      $('qstate').innerHTML = (queue.running_int ? '<i class="qdot"></i>' : '') +
+        (queue.running_int || 0) + ' rendering · ' + (queue.queued_int || 0) + ' queued';
+      if ((data.total_int || 0) > total && index < 3) {
+        // New work finished while the page was open: take it from the top.
+        const first = (data.items_array || [])[0];
+        if (first && !items.some(item => item.task_id_string === first.task_id_string)) {
+          items.unshift(first); total = data.total_int; index += 1; draw(0);
+          toast('A new render arrived');
+        }
+      }
+    } catch (_) { /* next tick */ }
+  }, 20000);
+})();
+</script>
+</body>
+</html>

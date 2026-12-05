@@ -1,0 +1,444 @@
+[
+ {
+  "kind": "checkpoint",
+  "family": "flux2",
+  "base": "FLUX.2 klein 4B",
+  "file": "flux-2-klein-4b.safetensors",
+  "id": "flux-2-klein-4b.safetensors",
+  "title": "FLUX.2 klein 4B",
+  "version": "distilled",
+  "services": [
+   "image"
+  ],
+  "usable": true,
+  "default_for_services": [],
+  "default_for_families": [
+   "flux2"
+  ],
+  "workflow": "gen_image_flux2_klein.json",
+  "recommended": {
+   "steps": 4,
+   "cfg": 1.0,
+   "sampler": "euler"
+  },
+  "recommended_from": "BFL model card: num_inference_steps=4, guidance_scale=1.0; ComfyUI reference uses Euler.",
+  "recommendation_kind": "author_reference_implementation",
+  "page": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B",
+  "source_checked_at": "2026-09-22",
+  "triggers": [],
+  "preview": "",
+  "size_mb": 7751,
+  "validated_workers": [
+   "worker-4090",
+   "Raptor"
+  ],
+  "sampling_policy": {
+   "auto_steps": 4,
+   "fixed_steps": 4,
+   "steps_min": 4,
+   "steps_max": 4,
+   "auto_reason": "BFL distilled Klein reference uses exactly 4 steps; the 50-step guidance belongs to the separate base model.",
+   "cfg_mode": "fixed",
+   "cfg_value": 1.0,
+   "scheduler_mode": "native",
+   "scheduler_label": "FLUX.2 native schedule"
+  },
+  "recommendation_sources": [
+   "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B",
+   "https://github.com/black-forest-labs/flux2#distilled-vs-base",
+   "https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_flux2_klein_image_edit_4b_distilled.json"
+  ],
+  "sampling_audit_at": "2026-09-22"
+ },
+ {
+  "kind": "checkpoint",
+  "family": "minimax_h3",
+  "base": "MiniMax H3",
+  "services": [
+   "video"
+  ],
+  "workflow": "gen_video_minimax_h3_by_url.json",
+  "recommended": {
+   "steps": 4,
+   "cfg": 1.0,
+   "sampler": "res_multistep"
+  },
+  "sampling_policy": {
+   "auto_steps": 4,
+   "fixed_steps": 4,
+   "steps_min": 4,
+   "steps_max": 4,
+   "auto_reason": "The turbo distill LoRA baked into the workflow is trained for exactly four steps.",
+   "cfg_mode": "fixed",
+   "scheduler_mode": "native",
+   "scheduler_label": "H3 turbo 4-step"
+  },
+  "frame_range": [
+   124,
+   362
+  ],
+  "recommendation_kind": "author_reference_workflow",
+  "id": "fm-civitai-3294059-3185144",
+  "file": "h3ErosMax_beta5_3185144.safetensors",
+  "title": "H3 Eros Max",
+  "version": "beta5 fp8",
+  "page": "https://civitai.com/models/2851079?modelVersionId=3294059",
+  "preview": "",
+  "triggers": [],
+  "size_mb": 13349.2,
+  "sha256": "a8067999c65594b462d581c02b8a0573dd42d9812a14c586150a947c13388f2e",
+  "usable": true,
+  "unusable_reason": "",
+  "validated_workers": [
+   "Raptor",
+   "f15",
+   "f5",
+   "worker-4090"
+  ],
+  "nsfw": true,
+  "recommended_from": "Same workflow and settings as MiniMax H3 (template)",
+  "source_version_id": 3294059,
+  "managed_by": "fleet-models",
+  "managed_id": "civitai-3294059-3185144",
+  "template_id": "minimax-h3-fl2va",
+  "added_at": "2026-09-26",
+  "default_for_services": [
+   "video"
+  ],
+  "legacy_files": [
+   "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+   "minimax_h3_fl2va_int8_convrot.safetensors",
+   "minimaxH3INT8INT4_flREF2VAPruned_3091888.safetensors"
+  ],
+  "default_for_families": [
+   "minimax_h3"
+  ],
+  "author_notes": "The farm's only H3 transformer since 2026-09-29 (owner): the MiniMax H3 base builds render on it. Same workflow as MiniMax H3: stock qwen3vl 32B text encoder, H3 VAEs, 4-step turbo LoRA."
+ },
+ {
+  "kind": "checkpoint",
+  "family": "ltx23",
+  "base": "LTXV 2.3",
+  "file": "ltx10eros_v14_2989669.safetensors",
+  "id": "ltx10eros_v14_2989669.safetensors",
+  "title": "LTX 10Eros",
+  "version": "v1.4 fp8 + author DMD LoRA",
+  "services": [
+   "video"
+  ],
+  "usable": true,
+  "nsfw": true,
+  "default_for_families": [
+   "ltx23",
+   "ltx25"
+  ],
+  "default_for_services": [],
+  "workflow": "gen_animation_by_url.json",
+  "recommended": {
+   "steps": 9,
+   "cfg": 1.0,
+   "sampler": "euler_ancestral"
+  },
+  "recommended_from": "Author (TenStrip) V5 DMD workflow: the 9-step sigma schedule 1, .955, .893, .812, .715, .603, .482, .241, .121, 0 with Euler ancestral at CFG 1 and the author's DMD LoRA (the 1.6 GB file of the same Civitai version); Gemma 3 12B text encoder.",
+  "recommendation_kind": "author_reference_workflow",
+  "recommendation_sources": [
+   "https://civitai.com/models/2447875?modelVersionId=3109610",
+   "https://civitai.com/api/v1/model-versions/3109610",
+   "https://huggingface.co/TenStrip/LTX2.3-10Eros_Workflows/blob/main/10Eros_10SNodes_I2V_Basic_DMD_V5.json"
+  ],
+  "page": "https://civitai.com/models/2447875?modelVersionId=3109610",
+  "file_source": "https://civitai.com/api/download/models/3109610?fileId=2989669 ; DMD LoRA fileId=2989633 (installed as ltx10eros_v14_dmd_lora_2989633.safetensors) ; text encoder https://huggingface.co/Comfy-Org/ltx-2 split_files/text_encoders/gemma_3_12B_it_fp4_mixed.safetensors",
+  "companion_files": {
+   "loras": "ltx10eros_v14_dmd_lora_2989633.safetensors",
+   "text_encoders": "gemma_3_12B_it_fp4_mixed.safetensors"
+  },
+  "sha256": "54bcb40427ff1a3e54cfa6087df765b617bee238d58aa49947c517a727722ad2",
+  "size_mb": 27810.9,
+  "source_version_id": 3109610,
+  "source_checked_at": "2026-09-29",
+  "preview": "/api/ai/model-preview/ltx10eros_v14_2989633.safetensors.jpg",
+  "triggers": [],
+  "validated_workers": [
+   "worker-4090",
+   "Raptor",
+   "f5"
+  ],
+  "sampling_policy": {
+   "auto_steps": 9,
+   "fixed_steps": 9,
+   "steps_min": 9,
+   "steps_max": 9,
+   "auto_reason": "Exact author DMD sigma schedule (nine steps); more steps need another schedule.",
+   "cfg_mode": "tunable",
+   "scheduler_mode": "native",
+   "scheduler_label": "10Eros DMD sigmas"
+  },
+  "author_notes": "Replaces LTX-2.5 (owner, 2026-09-29): an LTX 2.3 model, so LTX 2.3 LoRAs and the 2.3 IC-LoRAs (Union control, CrossView camera orbit) load natively, and it generates a stereo audio track. All LTX tokens run it, the HQ tokens included (there is no two-stage graph for it: the farm has no LTX 2.3 latent upscaler). Without the DMD LoRA the 9-step schedule smears every frame after the first.",
+  "sampling_audit_at": "2026-09-29",
+  "legacy_files": [
+   "ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors",
+   "ltx-2.3-22b-distilled-1.1_transformer_only_fp8_scaled.safetensors",
+   "ltx-2.3-22b-distilled-fp8.safetensors",
+   "ltx10eros_v14_2989633.safetensors",
+   "ltx-2-19b-distilled-fp8.safetensors",
+   "ltxv-13b-0.9.8-distilled-fp8.safetensors",
+   "ltxv-13b-0.9.8-distilled.safetensors",
+   "ltxv-13b-0.9.8-dev-fp8.safetensors"
+  ]
+ },
+ {
+  "kind": "checkpoint",
+  "family": "zimage",
+  "base": "Z-Image Turbo",
+  "file": "z_image_turbo_fp8_e4m3fn.safetensors",
+  "id": "z_image_turbo_fp8_e4m3fn.safetensors",
+  "title": "Z-Image Turbo",
+  "version": "fp8 e4m3fn",
+  "services": [
+   "image"
+  ],
+  "usable": true,
+  "default_for_families": [
+   "zimage"
+  ],
+  "workflow": "gen_image.json",
+  "control_channels": [
+   "pose",
+   "depth",
+   "canny"
+  ],
+  "recommended": {
+   "steps": 8,
+   "cfg": 1.0,
+   "scheduler": "simple"
+  },
+  "recommended_from": "Comfy-Org official Z-Image Turbo template: 8 steps, CFG 1, res_multistep sampler, simple scheduler, AuraFlow shift 3.",
+  "recommendation_kind": "author_reference_implementation",
+  "recommendation_sources": [
+   "https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_z_image_turbo.json",
+   "https://huggingface.co/Tongyi-MAI/Z-Image-Turbo"
+  ],
+  "page": "https://huggingface.co/Tongyi-MAI/Z-Image-Turbo",
+  "file_source": "https://huggingface.co/drbaph/Z-Image-Turbo-FP8/blob/main/z_image_turbo_fp8_e4m3fn.safetensors",
+  "sha256": "56c06ad6cb80941e8203d3e248a16ad1263499ba870f2c1931aa724fdc7c25d3",
+  "size_mb": 5869.8,
+  "source_checked_at": "2026-09-23",
+  "triggers": [],
+  "preview": "",
+  "sampling_policy": {
+   "auto_steps": 8,
+   "steps_min": 4,
+   "steps_max": 12,
+   "auto_reason": "The Comfy-Org reference graph uses 8 steps for the Turbo distillation.",
+   "cfg_mode": "fixed",
+   "cfg_value": 1.0,
+   "cfg_note": "Turbo is guidance-distilled; the graph zeroes the negative and runs CFG 1.",
+   "scheduler_mode": "select"
+  },
+  "sampling_note": "Fast tier on every image box (8 GB and up). The Fun ControlNet Union 2.1 patch serves pose, depth, canny and inpaint; T-pose, detail, face fix and upscale refine run on it.",
+  "sampling_audit_at": "2026-09-23",
+  "author_notes": "Replaced FLUX.1 Schnell behind gen_image.json on 2026-09-23. Text encoder qwen_3_4b.safetensors (Comfy-Org), VAE ae.safetensors.",
+  "validated_workers": [
+   "Raptor",
+   "f5",
+   "f15"
+  ]
+ },
+ {
+  "kind": "checkpoint",
+  "family": "krea2",
+  "base": "Krea 2",
+  "file": "krea2_turbo_fp8_scaled.safetensors",
+  "id": "krea2_turbo_fp8_scaled.safetensors",
+  "title": "Krea 2 Turbo",
+  "version": "fp8 scaled",
+  "services": [
+   "image"
+  ],
+  "usable": true,
+  "default_for_families": [
+   "krea2"
+  ],
+  "default_for_services": [
+   "image"
+  ],
+  "workflow": "gen_image_krea2.json",
+  "recommended": {
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler": "euler",
+   "scheduler": "simple"
+  },
+  "recommended_from": "Comfy-Org official Krea 2 Turbo template: 8 steps, CFG 1, Euler, simple scheduler.",
+  "recommendation_kind": "author_reference_implementation",
+  "recommendation_sources": [
+   "https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_krea2_turbo_t2i.json",
+   "https://docs.comfy.org/tutorials/image/krea/krea-2"
+  ],
+  "page": "https://huggingface.co/krea/Krea-2-Turbo",
+  "file_source": "https://huggingface.co/Comfy-Org/Krea-2/blob/main/diffusion_models/krea2_turbo_fp8_scaled.safetensors",
+  "sha256": "eb4dd8c612cfd10f64f25b057e6e6bbcb5737c94a7372177e456dbf7579502f1",
+  "size_mb": 12532.9,
+  "source_checked_at": "2026-09-23",
+  "triggers": [],
+  "preview": "",
+  "sampling_policy": {
+   "auto_steps": 8,
+   "steps_min": 4,
+   "steps_max": 12,
+   "auto_reason": "The Comfy-Org reference graph uses 8 steps for Krea 2 Turbo.",
+   "cfg_mode": "fixed",
+   "cfg_value": 1.0,
+   "cfg_note": "Turbo runs CFG 1 with a zeroed negative.",
+   "scheduler_mode": "select"
+  },
+  "sampling_note": "Quality tier with the largest live realism/3D LoRA ecosystem on Civitai. Text encoder qwen3vl_4b_fp8_scaled.safetensors, VAE qwen_image_vae.safetensors. No local ControlNet: pose/depth/canny stay on Z-Image.",
+  "sampling_audit_at": "2026-09-23",
+  "validated_workers": [
+   "Raptor"
+  ]
+ },
+ {
+  "kind": "checkpoint",
+  "family": "qwen_image",
+  "base": "Qwen-Image 2512",
+  "file": "qwen-image-2512-Q3_K_S.gguf",
+  "id": "qwen-image-2512-Q3_K_S.gguf",
+  "title": "Qwen-Image 2512 - Q3_K_S",
+  "version": "GGUF Q3_K_S",
+  "services": [
+   "qwen_image"
+  ],
+  "usable": true,
+  "qwen_image_modes": [
+   "generate"
+  ],
+  "default_for_families": [
+   "qwen_image"
+  ],
+  "workflow": "qwen_image_generate.json",
+  "recommended": {
+   "steps": 20,
+   "cfg": 2.5,
+   "sampler": "euler",
+   "scheduler": "simple"
+  },
+  "recommended_from": "ComfyUI's own Qwen-Image template: 20 steps, CFG 2.5, Euler with the simple scheduler and ModelSamplingAuraFlow shift 3.1.",
+  "recommendation_kind": "author_reference_implementation",
+  "page": "https://huggingface.co/unsloth/Qwen-Image-2512-GGUF",
+  "size_mb": 8796.7,
+  "preview": "",
+  "triggers": [],
+  "installed_on": [
+   "f5",
+   "f15"
+  ],
+  "notes": "A 20B MMDiT at three-bit weights: 9.2 GB, which streams on a 3070 Ti with the text encoder resident, so two boxes render at once.",
+  "sampling_audit_at": "2026-09-22",
+  "validated_workers": [
+   "Raptor",
+   "f5",
+   "f15"
+  ]
+ },
+ {
+  "kind": "checkpoint",
+  "family": "qwen_image",
+  "base": "Qwen-Image-Edit 2511",
+  "file": "qwen-image-edit-2511-Q3_K_S.gguf",
+  "id": "qwen-image-edit-2511-Q3_K_S.gguf",
+  "title": "Qwen-Image-Edit 2511 - Q3_K_S",
+  "version": "GGUF Q3_K_S",
+  "services": [
+   "qwen_image"
+  ],
+  "usable": true,
+  "qwen_image_modes": [
+   "edit"
+  ],
+  "workflow": "qwen_image_edit.json",
+  "recommended": {
+   "steps": 20,
+   "cfg": 2.5,
+   "sampler": "euler",
+   "scheduler": "simple"
+  },
+  "recommended_from": "ComfyUI's own Qwen-Image-Edit template: 20 steps, CFG 2.5, Euler with the simple scheduler and ModelSamplingAuraFlow shift 3.1.",
+  "recommendation_kind": "author_reference_implementation",
+  "page": "https://huggingface.co/unsloth/Qwen-Image-Edit-2511-GGUF",
+  "size_mb": 8796.7,
+  "preview": "",
+  "triggers": [],
+  "installed_on": [
+   "f5",
+   "f15"
+  ],
+  "notes": "The edit twin of the same architecture; chosen automatically when a picture is wired into the node.",
+  "sampling_audit_at": "2026-09-22",
+  "validated_workers": [
+   "f5",
+   "f15"
+  ]
+ },
+ {
+  "kind": "checkpoint",
+  "family": "qwen_image",
+  "base": "Qwen-Image 2.1",
+  "file": "qwen_image_2.1_int8_convrot.safetensors",
+  "id": "qwen_image_2.1_int8_convrot.safetensors",
+  "title": "Qwen-Image 2.1 + Viggle turbo v0.2.1 (6 steps)",
+  "version": "int8 convrot + LoRA r128",
+  "services": [
+   "qwen_image"
+  ],
+  "usable": true,
+  "qwen_image_modes": [
+   "generate",
+   "edit"
+  ],
+  "qwen_image_generation": "2.1",
+  "qwen_image_default": true,
+  "workflow": "qwen_image21_edit.json",
+  "recommended": {
+   "steps": 6,
+   "cfg": 1.0,
+   "sampler": "euler",
+   "scheduler": "manual sigmas 1, .9375, .875, .75, .5, .25 (shifted for ~1 MP)"
+  },
+  "recommended_from": "Viggle model card: 6 steps on sigmas [1.0, 0.9375, 0.875, 0.75, 0.5, 0.25] with the resolution shift, euler, BasicGuider (no CFG, no negative), LoRA strength 1.0.",
+  "recommendation_kind": "author_reference_implementation",
+  "recommendation_sources": [
+   "https://huggingface.co/Viggle/Qwen-Image-2.1-viggle-turbo"
+  ],
+  "page": "https://huggingface.co/Viggle/Qwen-Image-2.1-viggle-turbo",
+  "file_source": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/blob/main/diffusion_models/qwen_image_2.1_int8_convrot.safetensors",
+  "companion_files": {
+   "loras": "Qwen-Image-2.1-viggle-turbo-v0.2.1-6step-lora-r128.safetensors",
+   "text_encoders": "qwen3vl_8b_int8_convrot.safetensors",
+   "vae": "qwen_image_2.1_vae_bf16.safetensors"
+  },
+  "license_note": "Qwen RESEARCH LICENSE (non-commercial; research/evaluation). Commercial use needs a licence from Qwen.",
+  "size_mb": 7300,
+  "preview": "",
+  "triggers": [],
+  "installed_on": [
+   "Raptor",
+   "f5",
+   "f15"
+  ],
+  "validated_workers": [
+   "Raptor",
+   "f5",
+   "f15"
+  ],
+  "notes": "Replaces Qwen-Image 2512 / Edit 2511 GGUF as the default of /api/qwen-image on 2026-09-26. The GGUF pair stays installed and can be named in `checkpoint` for rollback.",
+  "sampling_audit_at": "2026-09-26",
+  "measured": {
+   "date": "2026-09-26",
+   "edit_512x768_end_to_end_s": "15-33 (Raptor 3080 Ti, f5/f15 3070 Ti 8 GB)",
+   "edit_gpu_only_raptor_warm_s": 13.4,
+   "generate_1024_raptor_warm_s": 9.1,
+   "old_gguf_2511_edit_s": 346
+  }
+ }
+]

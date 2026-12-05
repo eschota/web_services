@@ -6,141 +6,74 @@
   <!-- Main pages -->
   <url>
     <loc>https://autorig.online/</loc>
-    <lastmod>2026-01-01</lastmod>
+    <lastmod>2026-10-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/"/>
   </url>
 
   <url>
     <loc>https://autorig.online/gallery</loc>
-    <lastmod>2026-01-01</lastmod>
+    <lastmod>2026-10-16</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
-  </url>
-
-  <url>
-    <loc>https://autorig.online/animal-rig</loc>
-    <lastmod>2026-05-16</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.88</priority>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/animal-rig"/>
-    <video:video>
-      <video:thumbnail_loc>https://autorig.online/static/videos/animal-rig/before-poster-20260516.png</video:thumbnail_loc>
-      <video:title>Before V2 animal rig</video:title>
-      <video:description>Original beaver model before AutoRig V2 animal rigging.</video:description>
-      <video:content_loc>https://autorig.online/static/videos/animal-rig/before.mp4</video:content_loc>
-      <video:publication_date>2026-05-16</video:publication_date>
-    </video:video>
-    <video:video>
-      <video:thumbnail_loc>https://autorig.online/static/videos/animal-rig/after-poster-20260516.png</video:thumbnail_loc>
-      <video:title>AutoRig V2 Animal RIG presentation</video:title>
-      <video:description>AI animal rigging and animation preview for a beaver model after V2 rigging.</video:description>
-      <video:content_loc>https://autorig.online/static/videos/animal-rig/after.mp4</video:content_loc>
-      <video:publication_date>2026-05-16</video:publication_date>
-    </video:video>
-    <video:video>
-      <video:thumbnail_loc>https://autorig.online/static/videos/animal-rig/cat-v2-rig-poster-20260516.png</video:thumbnail_loc>
-      <video:title>Cat V2 animal rig animation example</video:title>
-      <video:description>Cat animation generated with AutoRig V2 animal rigging.</video:description>
-      <video:content_loc>https://autorig.online/static/videos/animal-rig/cat-v2-rig.mp4</video:content_loc>
-      <video:publication_date>2026-05-16</video:publication_date>
-    </video:video>
-    <video:video>
-      <video:thumbnail_loc>https://autorig.online/static/videos/animal-rig/alpaca-v2-rig-poster-20260516.png</video:thumbnail_loc>
-      <video:title>Alpaca V2 animal rig animation example</video:title>
-      <video:description>Alpaca animation generated with AutoRig V2 animal rigging.</video:description>
-      <video:content_loc>https://autorig.online/static/videos/animal-rig/alpaca-v2-rig.mp4</video:content_loc>
-      <video:publication_date>2026-05-16</video:publication_date>
-    </video:video>
-    <video:video>
-      <video:thumbnail_loc>https://autorig.online/static/videos/animal-rig/rabbit-v2-rig-poster-20260516.png</video:thumbnail_loc>
-      <video:title>Rabbit V2 animal rig animation example</video:title>
-      <video:description>Rabbit animation generated with AutoRig V2 animal rigging.</video:description>
-      <video:content_loc>https://autorig.online/static/videos/animal-rig/rabbit-v2-rig.mp4</video:content_loc>
-      <video:publication_date>2026-05-16</video:publication_date>
-    </video:video>
-    <video:video>
-      <video:thumbnail_loc>https://autorig.online/static/videos/animal-rig/turtle-v2-rig-poster-20260516.png</video:thumbnail_loc>
-      <video:title>Turtle V2 animal rig animation example</video:title>
-      <video:description>Turtle animation generated with AutoRig V2 animal rigging.</video:description>
-      <video:content_loc>https://autorig.online/static/videos/animal-rig/turtle-v2-rig.mp4</video:content_loc>
-      <video:publication_date>2026-05-16</video:publication_date>
-    </video:video>
-    <video:video>
-      <video:thumbnail_loc>https://autorig.online/static/videos/animal-rig/spider-robot-v2-rig-poster-20260516.png</video:thumbnail_loc>
-      <video:title>Spider robot non-humanoid V2 rig animation example</video:title>
-      <video:description>Spider robot animation generated with AutoRig V2 non-humanoid rigging.</video:description>
-      <video:content_loc>https://autorig.online/static/videos/animal-rig/spider-robot-v2-rig.mp4</video:content_loc>
-      <video:publication_date>2026-05-16</video:publication_date>
-    </video:video>
-  </url>
-
-  <url>
-    <loc>https://autorig.online/guides</loc>
-    <lastmod>2026-01-01</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/gallery"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/gallery"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/gallery"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/gallery"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/gallery"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/gallery"/>
   </url>
 
   <url>
     <loc>https://autorig.online/buy-credits</loc>
-    <lastmod>2026-01-01</lastmod>
+    <lastmod>2026-10-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
-  </url>
-
-  <url>
-    <loc>https://autorig.online/blender-plugin</loc>
-    <lastmod>2026-05-16</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/blender-plugin"/>
-  </url>
-
-  <url>
-    <loc>https://autorig.online/developers</loc>
-    <lastmod>2026-03-24</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.65</priority>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/developers"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/buy-credits"/>
   </url>
 
   <url>
     <loc>https://autorig.online/skill.md</loc>
-    <lastmod>2026-03-27</lastmod>
+    <lastmod>2026-10-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
 
   <url>
     <loc>https://autorig.online/llm.txt</loc>
-    <lastmod>2026-03-27</lastmod>
+    <lastmod>2026-10-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.55</priority>
   </url>
 
-  <!-- How It Works -->
+  <url>
+    <loc>https://autorig.online/llms.txt</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.55</priority>
+  </url>
   <url>
     <loc>https://autorig.online/how-it-works</loc>
-    <lastmod>2026-01-03</lastmod>
+    <lastmod>2026-10-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/how-it-works"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/how-it-works"/>
-  </url>
-
-  <url>
-    <loc>https://autorig.online/rig</loc>
-    <lastmod>2026-09-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/rig"/>
-  </url>
-
-  <url>
-    <loc>https://autorig.online/faq</loc>
-    <lastmod>2026-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
   </url>
 
   <url>
@@ -156,42 +89,26 @@
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
-
-  <!-- Format-specific landing pages -->
   <url>
     <loc>https://autorig.online/glb-auto-rig</loc>
-    <lastmod>2026-01-27</lastmod>
+    <lastmod>2026-10-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
 
   <url>
     <loc>https://autorig.online/fbx-auto-rig</loc>
-    <lastmod>2026-01-27</lastmod>
+    <lastmod>2026-10-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
 
   <url>
     <loc>https://autorig.online/obj-auto-rig</loc>
-    <lastmod>2026-01-01</lastmod>
+    <lastmod>2026-10-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/obj-auto-rig"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/obj-auto-rig-ru"/>
-    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/obj-auto-rig-zh"/>
-    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/obj-auto-rig-hi"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/obj-auto-rig"/>
   </url>
-
-  <url>
-    <loc>https://autorig.online/t-pose-rig</loc>
-    <lastmod>2026-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-
-  <!-- Mixamo Alternative (4 languages) -->
   <url>
     <loc>https://autorig.online/mixamo-alternative</loc>
     <lastmod>2025-01-03</lastmod>
@@ -239,8 +156,6 @@
     <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/mixamo-alternative-hi"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/mixamo-alternative"/>
   </url>
-
-  <!-- Rig GLB for Unity (4 languages) -->
   <url>
     <loc>https://autorig.online/rig-glb-unity</loc>
     <lastmod>2026-01-01</lastmod>
@@ -288,8 +203,6 @@
     <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/rig-glb-unity-hi"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/rig-glb-unity"/>
   </url>
-
-  <!-- Rig FBX for Unreal (4 languages) -->
   <url>
     <loc>https://autorig.online/rig-fbx-unreal</loc>
     <lastmod>2026-01-01</lastmod>
@@ -337,8 +250,6 @@
     <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/rig-fbx-unreal-hi"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/rig-fbx-unreal"/>
   </url>
-
-  <!-- GLB vs FBX Comparison (4 languages) -->
   <url>
     <loc>https://autorig.online/glb-vs-fbx</loc>
     <lastmod>2026-01-03</lastmod>
@@ -386,8 +297,6 @@
     <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/glb-vs-fbx-hi"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/glb-vs-fbx"/>
   </url>
-
-  <!-- T-pose vs A-pose Comparison (4 languages) -->
   <url>
     <loc>https://autorig.online/t-pose-vs-a-pose</loc>
     <lastmod>2026-01-01</lastmod>
@@ -435,8 +344,6 @@
     <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/t-pose-vs-a-pose-hi"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/t-pose-vs-a-pose"/>
   </url>
-
-  <!-- Animation Retargeting (4 languages) -->
   <url>
     <loc>https://autorig.online/animation-retargeting</loc>
     <lastmod>2026-01-01</lastmod>
@@ -484,8 +391,6 @@
     <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/animation-retargeting-hi"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/animation-retargeting"/>
   </url>
-
-  <!-- Face rig & animation guide (4 languages) -->
   <url>
     <loc>https://autorig.online/face-rig-animation</loc>
     <lastmod>2026-03-24</lastmod>
@@ -533,8 +438,6 @@
     <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/face-rig-animation-hi"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/face-rig-animation"/>
   </url>
-
-  <!-- Auto-rig OBJ (4 languages) -->
   <url>
     <loc>https://autorig.online/auto-rig-obj</loc>
     <lastmod>2026-01-01</lastmod>
@@ -582,8 +485,6 @@
     <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/auto-rig-obj-hi"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/auto-rig-obj"/>
   </url>
-
-  <!-- Rig type SEO landing pages -->
   <url>
     <loc>https://autorig.online/humanoid-auto-rig</loc>
     <lastmod>2026-05-16</lastmod>
@@ -700,8 +601,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/turtle-auto-rig"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/turtle-auto-rig"/>
   </url>
-
-  <!-- Image to rigged 3D character article (4 languages) -->
   <url>
     <loc>https://autorig.online/image-to-rigged-3d-character</loc>
     <lastmod>2026-08-06</lastmod>
@@ -784,6 +683,558 @@
     <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/image-to-rigged-3d-character-zh"/>
     <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/image-to-rigged-3d-character-hi"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/image-to-rigged-3d-character"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/ru/</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/zh/</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/hi/</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/fa/</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/ru/gallery</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/gallery"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/gallery"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/gallery"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/gallery"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/gallery"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/gallery"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/zh/gallery</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/gallery"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/gallery"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/gallery"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/gallery"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/gallery"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/gallery"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/hi/gallery</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/gallery"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/gallery"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/gallery"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/gallery"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/gallery"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/gallery"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/fa/gallery</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/gallery"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/gallery"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/gallery"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/gallery"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/gallery"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/gallery"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/ru/buy-credits</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/buy-credits"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/zh/buy-credits</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/buy-credits"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/hi/buy-credits</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/buy-credits"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/fa/buy-credits</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/buy-credits"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/buy-credits"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/ru/how-it-works</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/how-it-works"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/zh/how-it-works</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/how-it-works"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/hi/how-it-works</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/how-it-works"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/fa/how-it-works</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/how-it-works"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/animal-rig</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/animal-rig"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/ru/animal-rig</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/animal-rig"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/zh/animal-rig</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/animal-rig"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/hi/animal-rig</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/animal-rig"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/fa/animal-rig</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/animal-rig"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/animal-rig"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/faq</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/faq"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/faq"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/faq"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/faq"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/faq"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/faq"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/ru/faq</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/faq"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/faq"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/faq"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/faq"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/faq"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/faq"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/zh/faq</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/faq"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/faq"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/faq"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/faq"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/faq"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/faq"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/hi/faq</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/faq"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/faq"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/faq"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/faq"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/faq"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/faq"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/fa/faq</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/faq"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/faq"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/faq"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/faq"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/faq"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/faq"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/developers</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/developers"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/developers"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/developers"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/developers"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/developers"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/developers"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/ru/developers</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/developers"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/developers"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/developers"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/developers"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/developers"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/developers"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/zh/developers</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/developers"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/developers"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/developers"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/developers"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/developers"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/developers"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/hi/developers</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/developers"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/developers"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/developers"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/developers"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/developers"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/developers"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/fa/developers</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/developers"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/developers"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/developers"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/developers"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/developers"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/developers"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/blender-plugin</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/blender-plugin"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/ru/blender-plugin</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/blender-plugin"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/zh/blender-plugin</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/blender-plugin"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/hi/blender-plugin</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/blender-plugin"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/fa/blender-plugin</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/blender-plugin"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/blender-plugin"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/guides</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/guides"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/guides"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/guides"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/guides"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/guides"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/guides"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/ru/guides</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/guides"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/guides"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/guides"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/guides"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/guides"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/guides"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/zh/guides</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/guides"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/guides"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/guides"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/guides"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/guides"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/guides"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/hi/guides</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/guides"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/guides"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/guides"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/guides"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/guides"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/guides"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/fa/guides</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/guides"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/guides"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/guides"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/guides"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/guides"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/guides"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/t-pose-rig</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/t-pose-rig"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/ru/t-pose-rig</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/t-pose-rig"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/zh/t-pose-rig</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/t-pose-rig"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/hi/t-pose-rig</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/t-pose-rig"/>
+  </url>
+  <url>
+    <loc>https://autorig.online/fa/t-pose-rig</loc>
+    <lastmod>2026-10-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://autorig.online/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://autorig.online/ru/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://autorig.online/zh/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://autorig.online/hi/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://autorig.online/fa/t-pose-rig"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://autorig.online/t-pose-rig"/>
   </url>
 
 </urlset>

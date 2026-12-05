@@ -64,6 +64,7 @@ async def notify_new(task_id: str) -> bool:
             if res.rowcount != 1:
                 return False
             task = await db.scalar(select(Task).where(Task.id == task_id))
+            locale = await _owner_locale(db, task) if task is not None else ""
         if task is None:
             return False
         meta = _task_notification_theme_meta(task)
@@ -77,7 +78,7 @@ async def notify_new(task_id: str) -> bool:
             via_api=bool(getattr(task, "created_via_api", False)),
             title=meta.get("title") or None, theme_name=meta.get("theme_name") or None,
             poster_path=meta.get("poster_path") or None, detector_text=meta.get("detector_text") or None,
-            source_preview_url=meta.get("source_preview_url") or None)
+            source_preview_url=meta.get("source_preview_url") or None, locale=locale or None)
         return True
     except Exception as exc:                              # noqa: BLE001 - never stops task creation
         print(f"[V3 notify] new-task notification for {task_id} failed: {type(exc).__name__}: {exc}")
@@ -87,6 +88,28 @@ async def notify_new(task_id: str) -> bool:
 _IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp")
 # the run's first pictures of the model, best first (weights_preview = front + side, coloured by bone)
 _RUN_PREVIEWS = ("proj/front_lit.png", "rig/weights_preview.png", "analysis/fast_backup/weights_preview.png")
+
+
+async def _owner_locale(db, task) -> str:
+    """Owner 2026-12-05: «пиши в этих сообщениях локаль браузера» -> "en", "ru-RU" or "en · UI ru" (chosen)."""
+    try:
+        from sqlalchemy import select
+        from database import AnonSession, User
+        if task.owner_type == "anon":
+            owner = await db.scalar(select(AnonSession).where(AnonSession.anon_id == task.owner_id))
+        else:
+            owner = await db.scalar(select(User).where(User.email == task.owner_id))
+        if owner is None:
+            return ""
+        browser = str(getattr(owner, "detected_language", None) or "").strip()[:40]
+        chosen = str(getattr(owner, "preferred_language", None) or "").strip()[:16]
+        out = browser or "?"
+        if chosen and chosen.split("-")[0].lower() != browser.split("-")[0].split(",")[0].lower():
+            out += f" · UI {chosen}"
+        return out
+    except Exception as exc:                              # noqa: BLE001 - the notice goes out without it
+        print(f"[V3 notify] owner locale: {type(exc).__name__}: {exc}")
+        return ""
 
 
 def _is_image_url(url: Optional[str]) -> bool:
@@ -218,6 +241,10 @@ def extra_html(task: Any, state: str) -> str:
         tid = str(getattr(task, "id", "") or "")
         url = (f"{(APP_URL or '').rstrip('/')}/task?id={tid}" if tid
                else f"{(APP_URL or '').rstrip('/')}/static/task4.html?glb=/api/mt/files/{run}/rig/rigged.glb")
+        import os as _os, re as _re
+        _bot = _os.getenv("TELEGRAM_MINIAPP_BOT", "autorigbot").strip().lstrip("@")   # owner 2026-11-29: Mini App link
+        if tid and _bot and _re.fullmatch(r"[0-9a-fA-F-]{36}", tid):
+            url = f"https://t.me/{_bot}?startapp={tid}"
         lines.append(f'🧊 <a href="{html.escape(url)}">Viewer</a>')
     timing = phase_line(task)
     if timing:

@@ -239,6 +239,7 @@ from ai_controlnet_api import router as ai_controlnet_router
 from ai_model_catalogue import router as ai_model_catalogue_router
 from ai_services import router as ai_services_router
 from ai_vision_api import router as ai_vision_router
+from media_edit_api import router as media_edit_router
 from namecheap_remote_api import router as namecheap_remote_router
 from animal_animation_library import (
     ANIMAL_CLIP_IDS,
@@ -1285,6 +1286,23 @@ async def lifespan(app: FastAPI):
         _artifact_cache_retention_loop(),
         name="artifact-cache-retention",
     )
+    # 2026-11-06 tiers: keep the M+-pinned Vision nodes warm (off unless
+    # RENDERFIN_VISION_WARM_MINUTES > 0 and RENDERFIN_TIER_VISION_BOXES has mplus).
+    try:
+        import ai_vision_api as _ai_vision_api
+
+        app.state.vision_warmer = _ai_vision_api.start_vision_warmer()
+    except Exception as exc:
+        app.state.vision_warmer = None
+        print(f"[Vision] warm-up not started: {type(exc).__name__}: {exc}")
+    # 2026-11-07 media edit (M+ similars on the ai-nodes): publish finished results, purge after 24 h.
+    try:
+        import media_edit_api as _media_edit_api
+
+        app.state.media_edit_watcher = _media_edit_api.start_watcher()
+    except Exception as exc:
+        app.state.media_edit_watcher = None
+        print(f"[MediaEdit] watcher not started: {type(exc).__name__}: {exc}")
     # V3 task runtime (2026-10-10): durable outbox -> Motion Transfer /api/mt/v3.
     # Restart-safe: unsettled bindings are re-enqueued, lost projections replayed.
     app.state.v3_runtime = None
@@ -1337,6 +1355,9 @@ async def lifespan(app: FastAPI):
         startup_disk_maintenance.cancel()
     if artifact_cache_retention:
         artifact_cache_retention.cancel()
+    vision_warmer = getattr(app.state, "vision_warmer", None)
+    if vision_warmer:
+        vision_warmer.cancel()
     scheduler_wake_transport = getattr(app.state, "scheduler_wake_transport", None)
     if scheduler_wake_transport:
         scheduler_wake_transport.close()
@@ -1408,6 +1429,7 @@ app.include_router(ai_controlnet_router)
 app.include_router(ai_model_catalogue_router)
 app.include_router(ai_services_router)
 app.include_router(ai_vision_router)
+app.include_router(media_edit_router)
 app.include_router(farm_llm_router)
 app.include_router(namecheap_remote_router)
 
@@ -1927,7 +1949,8 @@ def _gumroad_checkout_url(product_key: str, user_email: str) -> str:
     offer = subscription_offer() if key in AUTORIG_SUBSCRIPTION_PRODUCT_KEYS else None
     if offer and offer["active"]:                  # the launch discount code (owner 2026-10-16): /l/<product>/<code>
         base += f"/{quote(offer['code'])}"
-    return f"{base}?{urlencode({'userid': user_email})}"
+    # wanted=true: straight to the Gumroad checkout, one click less (owner 2026-11-30)
+    return f"{base}?{urlencode({'wanted': 'true', 'userid': user_email})}"
 
 
 def _task_animal_type_from_settings(task: Task) -> Optional[str]:
@@ -13159,6 +13182,10 @@ async def process_stuck_hour_tasks(db: AsyncSession) -> int:
         select(Task).where(
             Task.status == "processing",
             Task.pipeline_kind != "v3",
+            # a picture task (pipeline_kind generate) waits for renderfin CharGen, which owns its retries and deadline;
+            # the legacy requeue wiped its job and after 3 rounds deleted the customer task (owner tasks 50d0b9b4,
+            # 3aa044dc, 591c0b79, 2026-10-17)
+            Task.pipeline_kind != "generate",
             Task.preemption_state.notin_(("requested", "stopping")),
         )
     )
@@ -13208,17 +13235,30 @@ async def process_stuck_hour_tasks(db: AsyncSession) -> int:
                 )
         except Exception as e:
             print(f"[StuckHour] Collection recovery failed {task.id}: {e}")
+    # customer sources and outputs are never deleted (AGENTS.md): an exhausted task is closed as failed_stuck with its
+    # row and files kept (it used to be deleted here). The status stays the terminal "error" that every reader, refund
+    # and the task page already understand; the error_string failed_stuck names the cause.
+    from tasks import _schedule_task_error_notification, release_task_workload_lease
+
     for tid in to_delete_ids:
         try:
             t = await get_task_by_id(db, tid)
             if not t:
                 continue
-            _delete_task_artifacts(t)
-            await _delete_task_record_and_related(db, tid)
+            await release_task_workload_lease(db, t, outcome="released", clear_for_retry=False)
+            t.status = "error"
+            t.error_message = (
+                f"failed_stuck: no progress after {t.stuck_hour_requeue_count or 0} automatic requeues "
+                f"({STUCK_HOUR_MINUTES} min each); files kept"
+            )
+            t.updated_at = datetime.utcnow()
+            await db.commit()
+            _schedule_task_error_notification(t.id)
             actions += 1
-            print(f"[StuckHour] Deleted {tid} (stuck_hour requeues exhausted)")
+            print(f"[StuckHour] failed_stuck {tid} (stuck_hour requeues exhausted; row and files kept)")
         except Exception as e:
-            print(f"[StuckHour] Delete failed {tid}: {e}")
+            print(f"[StuckHour] failed_stuck close failed {tid}: {e}")
+            await db.rollback()
     return actions
 
 
@@ -13490,7 +13530,7 @@ def _dev_alert_text(text: str) -> None:
 
     boundary = "pause" + os.urandom(8).hex()
     parts = []
-    for name, value in (("agent", "Downloads · V3"), ("project", "AutoRig V3"), ("kind", "text"), ("caption", text)):
+    for name, value in (("agent", "AutoRig · Server"), ("project", "AutoRig Online"), ("kind", "text"), ("caption", text)):
         parts.append((f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n"
                       f"Content-Type: text/plain; charset=utf-8\r\n\r\n").encode("utf-8") + value.encode("utf-8") + b"\r\n")
     parts.append(f"--{boundary}--\r\n".encode("utf-8"))

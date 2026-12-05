@@ -1,21 +1,73 @@
 # AutoRig Online
 
-> Cloud service for automatic 3D character rigging (GLB, FBX, OBJ). Upload or link a model; get a rigged asset with animations. Public HTTP API for apps and autonomous agents.
+> AutoRig rigs and animates a 3D model (humanoid, animal, creature, car) in a few minutes: upload a file, get a rigged, animated model in a browser viewer, download it for Unity, Unreal Engine and Blender. AI agents upload with one HTTP request, with no account, no API key and no registration.
 
-## For AI agents and tools
+## For AI agents: do this
 
-- **Agent skill (endpoints, auth, registration, limits):** https://autorig.online/skill.md
-- **Developer overview (human UI):** https://autorig.online/developers
+1. Upload the model. No authentication.
 
-## Site
+   ```
+   curl -F "file=@model.glb" https://autorig.online/api/agent/tasks
+   ```
 
-- **Home:** https://autorig.online/
-- **Animal and non-humanoid rigging:** https://autorig.online/animal-rig
-- **Blender plugin:** https://autorig.online/blender-plugin
+   Accepted: GLB, FBX, OBJ, ZIP with the model and its textures, up to 512 MB (models up to 5 million triangles), or a picture PNG / JPG / WEBP (picture to 3D model to rig).
+   A file by link instead: `curl -H "Content-Type: application/json" -d '{"url":"https://example.com/model.glb"}' https://autorig.online/api/agent/tasks`
+   The answer (HTTP 201) is JSON: `task_id`, `state`, `viewer_url`, `status_url`, `download_url`, `owner_token`, `claim_url`, `owner`, `next`.
+   Do not upload through the browser file dialog: browser automation tools cap the file size. Use the request above.
 
-## Discovery
+2. Wait for the rig: a few minutes, up to about 15 when the service is busy.
 
-- **Sitemap index (updates on request; marketing pages + SEO-gated public `/task?id={task_id}` chunks):** https://autorig.online/sitemap.xml
-- **LLM discovery:** https://autorig.online/llms.txt
-- **Legacy LLM discovery alias:** https://autorig.online/llm.txt
-- **Robots policy:** https://autorig.online/robots.txt
+   ```
+   curl "https://autorig.online/api/agent/tasks/TASK_ID?wait=60"
+   ```
+
+   Repeat until `state` is `ready` or `failed`. `progress_percent` stays at 0 while the task waits its turn; `?wait=60` holds the request up to 60 seconds.
+   `viewer_url` works from the start and shows the live progress. When the task is ready, the rigged, animated model plays there for free: give this link to the person.
+   If the task is not ready after 30 minutes, give the person `viewer_url` and stop polling.
+
+3. Download. This step needs the API key of the person's AutoRig account.
+
+   ```
+   curl -L -H "Authorization: Bearer $AUTORIG_API_KEY" -H "X-Owner-Token: OWNER_TOKEN" -o rigged.glb https://autorig.online/api/agent/tasks/TASK_ID/download/glb
+   ```
+
+   Formats: `glb` (model with all animations), `fbx` (Unity, Unreal, Blender), `zip` (everything), `clip-<index>.glb`, `clip-<index>.fbx`.
+   The key is the person's: they sign in with Google at https://autorig.online/developers and press "Generate API Key". Ask them for it; do not create an account for them.
+   `X-Owner-Token` is the `owner_token` from step 1; it moves the anonymous task into the key's account. It is not needed when the upload was sent with the same `Authorization` header.
+   Downloading needs an active plan on that account (https://autorig.online/buy-credits). Every refusal is JSON that says what is missing and what to do.
+   In a browser instead: the person opens `claim_url`, signs in and downloads on the task page.
+
+## Machine-readable
+
+- Agent API guide (Markdown): https://autorig.online/api/agent
+- OpenAPI 3.1: https://autorig.online/api/agent/openapi.json
+- MCP server (Streamable HTTP, no authentication): https://autorig.online/mcp
+  Tools: `rig_model_from_url`, `how_to_upload_local_file`, `get_task`, `get_download`.
+- MCP server card: https://autorig.online/.well-known/mcp/server-card.json
+- API catalog (RFC 9727): https://autorig.online/.well-known/api-catalog
+- Agent skill with details: https://autorig.online/skill.md
+- Errors are JSON `{"error": {"code", "message", "docs"}}`. On HTTP 429 or 503 wait `Retry-After` seconds and repeat.
+
+## What AutoRig does
+
+- One conveyor for any input: a 3D model (GLB, FBX, OBJ, ZIP with textures), a picture, a picture of a car. One task is one viewer page.
+- The skeleton and skin are built from the geometry, animation clips are retargeted at once, quality checks run in the background.
+- Categories, each with its own skeleton, skin rules and clip library: biped / humanoid, quadruped (dogs, cats, bears, cows, pigs), equine (horses, deer, zebras), bird, serpent, monster, multilimb, hands, primate, vehicle (cars).
+- A model's own textures are kept; a model without textures gets PBR textures automatically.
+- Downloads: GLB, FBX, ZIP; Unity, Unreal Engine and Blender targets. A separate Blender plugin exists.
+- Languages: English, Russian (`/ru/`), Chinese (`/zh/`), Hindi (`/hi/`), Persian (`/fa/`).
+
+## Pages
+
+- Home and upload: https://autorig.online/
+- How it works: https://autorig.online/how-it-works
+- FAQ: https://autorig.online/faq
+- Guides: https://autorig.online/guides
+- Gallery of rigged models: https://autorig.online/gallery
+- Animal and creature rigging: https://autorig.online/animal-rig
+- Image to rigged character: https://autorig.online/image-to-rigged-3d-character
+- Blender plugin: https://autorig.online/blender-plugin
+- Developer page and API keys: https://autorig.online/developers
+- Plans: https://autorig.online/buy-credits
+- A task page: `https://autorig.online/task?id={task_id}`
+- Sitemap: https://autorig.online/sitemap.xml

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>System prompts · autorig</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #07080f; color: #e8eaf6; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    padding: 12px 16px; background: rgba(10,12,22,.96); border-bottom: 1px solid rgba(255,255,255,.1); }
+  h1 { font-size: 16px; margin: 0; }
+  .grow { flex: 1 1 auto; }
+  input[type=search] { flex: 1 1 220px; min-width: 160px; padding: 8px 10px; border-radius: 9px;
+    border: 1px solid rgba(255,255,255,.16); background: #11131f; color: inherit; }
+  button { border: 0; border-radius: 9px; padding: 9px 14px; font: 600 13px system-ui; color: #fff; background: #1c2030; cursor: pointer; }
+  button.primary { background: #4f46e5; }
+  button.ghost { background: transparent; border: 1px solid rgba(255,255,255,.2); }
+  button:disabled { opacity: .45; cursor: default; }
+  main { padding: 16px; max-width: 1100px; margin: 0 auto; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; opacity: .6; margin: 26px 0 10px; }
+  .card { border: 1px solid rgba(255,255,255,.1); border-radius: 12px; background: #0d0f1b; padding: 12px; margin-bottom: 12px; }
+  .card.changed { border-color: #f59e0b; }
+  .card.edited { border-color: #4f46e5; }
+  .head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .name { font-weight: 700; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.08); opacity: .85; }
+  .tag.on { background: #3730a3; opacity: 1; }
+  .uses { font-size: 11px; opacity: .6; margin-top: 6px; word-break: break-word; }
+  textarea { width: 100%; min-height: 120px; resize: vertical; padding: 10px; border-radius: 9px; background: #11131f;
+    color: inherit; border: 1px solid rgba(255,255,255,.14); font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .hint { padding: 12px 16px; font-size: 13px; opacity: .75; }
+  .bar { position: sticky; bottom: 0; display: flex; gap: 10px; align-items: center; padding: 12px 16px;
+    background: rgba(10,12,22,.97); border-top: 1px solid rgba(255,255,255,.1); }
+  .ok { color: #4ade80; } .err { color: #fb7185; }
+</style>
+</head>
+<body>
+<header>
+  <h1>System prompts</h1>
+  <input type="search" id="find" placeholder="search in the text, the node or the graph…">
+  <span class="grow"></span>
+  <span id="state" class="tag"></span>
+  <button class="primary" id="save" disabled>Save</button>
+</header>
+<p class="hint">Saved here, used by the next task that carries this prompt — no restart, and the graphs are not
+rewritten. A prompt is matched by its text, so every graph and every node still holding it changes at once.</p>
+<main id="list">Loading…</main>
+<div class="bar">
+  <button class="primary" id="save2" disabled>Save</button>
+  <button class="ghost" id="reload">Reload from the server</button>
+  <span id="state2"></span>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  let rows = [];            // {kind, key, rule, label, original, text, edited}
+  const dirty = () => rows.some(row => row.text !== row.saved);
+
+  async function api(path, body) {
+    const options = {credentials: 'same-origin'};
+    if (body) { options.method = 'PUT'; options.headers = {'Content-Type': 'application/json'}; options.body = JSON.stringify(body); }
+    const response = await fetch(path, options);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) throw new Error('sign in as the owner to edit these');
+      throw new Error((data.detail && (data.detail.message_string || data.detail.error_string)) || ('HTTP ' + response.status));
+    }
+    return data;
+  }
+
+  function say(text, bad) {
+    [$('state'), $('state2')].forEach(box => { box.textContent = text; box.className = bad ? 'err' : 'ok'; });
+  }
+
+  function mark() {
+    const on = dirty();
+    $('save').disabled = !on; $('save2').disabled = !on;
+    if (on) say(rows.filter(row => row.text !== row.saved).length + ' changed, not saved yet');
+  }
+
+  async function load() {
+    $('list').textContent = 'Loading…';
+    try {
+      const data = await api('/api/ai/prompts');
+      rows = [];
+      (data.rules_array || []).forEach(row => rows.push({kind: 'rule', rule: row.rule, label: row.label,
+        original: row.original, text: row.text_string, saved: row.text_string, edited: row.edited_bool, uses: []}));
+      (data.graphs_array || []).forEach(row => rows.push({kind: 'graph', key: row.key,
+        label: (row.services_array || []).join(', ') || 'node', original: row.original, text: row.text_string,
+        saved: row.text_string, edited: row.edited_bool, uses: row.uses_array || [], count: row.count_int || 0}));
+      draw();
+      say(rows.length + ' prompts · store ' + (data.store_string || ''));
+    } catch (error) {
+      $('list').innerHTML = '<p class="err">Could not load: ' + error.message + '</p>';
+    }
+  }
+
+  function draw() {
+    const needle = $('find').value.trim().toLowerCase();
+    const host = $('list');
+    host.innerHTML = '';
+    const section = title => { const h = document.createElement('h2'); h.textContent = title; host.appendChild(h); };
+    const show = row => !needle || (row.text + ' ' + (row.label || '') + ' ' + (row.uses || []).join(' ')).toLowerCase().includes(needle);
+    const rules = rows.filter(row => row.kind === 'rule' && show(row));
+    const graphs = rows.filter(row => row.kind === 'graph' && show(row));
+    if (rules.length) { section('Server rules — added to every generator prompt'); rules.forEach(card); }
+    if (graphs.length) { section('Node system prompts in the saved graphs'); graphs.forEach(card); }
+    if (!rules.length && !graphs.length) host.innerHTML = '<p class="hint">Nothing matches that search.</p>';
+    mark();
+  }
+
+  function card(row) {
+    const box = document.createElement('div');
+    box.className = 'card' + (row.text !== row.saved ? ' changed' : row.edited ? ' edited' : '');
+    const head = document.createElement('div');
+    head.className = 'head';
+    head.innerHTML = '<span class="name">' + (row.kind === 'rule' ? row.rule : (row.label || 'node')) + '</span>' +
+      (row.kind === 'rule' ? '<span class="tag">' + (row.label || '') + '</span>' : '') +
+      (row.count ? '<span class="tag">' + row.count + ' node' + (row.count === 1 ? '' : 's') + '</span>' : '') +
+      (row.edited ? '<span class="tag on">edited</span>' : '');
+    box.appendChild(head);
+    const area = document.createElement('textarea');
+    area.value = row.text;
+    area.spellcheck = false;
+    area.addEventListener('input', () => {
+      row.text = area.value;
+      box.className = 'card' + (row.text !== row.saved ? ' changed' : row.edited ? ' edited' : '');
+      mark();
+    });
+    box.appendChild(area);
+    const actions = document.createElement('div');
+    actions.className = 'row';
+    const reset = document.createElement('button');
+    reset.className = 'ghost';
+    reset.textContent = 'Back to the original';
+    reset.onclick = () => { area.value = row.original; area.dispatchEvent(new Event('input')); };
+    actions.appendChild(reset);
+    const undo = document.createElement('button');
+    undo.className = 'ghost';
+    undo.textContent = 'Undo my change';
+    undo.onclick = () => { area.value = row.saved; area.dispatchEvent(new Event('input')); };
+    actions.appendChild(undo);
+    box.appendChild(actions);
+    if (row.uses && row.uses.length) {
+      const uses = document.createElement('div');
+      uses.className = 'uses';
+      uses.textContent = 'used by: ' + row.uses.join(' · ');
+      box.appendChild(uses);
+    }
+    $('list').appendChild(box);
+  }
+
+  async function save() {
+    $('save').disabled = true; $('save2').disabled = true;
+    try {
+      // Only what differs from the code's own text is stored; the rest stays a default.
+      const payload = rows.filter(row => row.text.trim() && row.text !== row.original)
+        .map(row => ({key: row.key || '', rule: row.rule || '', text: row.text,
+                      label: row.label || '', original: row.original || ''}));
+      const data = await api('/api/ai/prompts', {rows_array: payload});
+      rows.forEach(row => { row.saved = row.text; row.edited = row.text !== row.original; });
+      say('saved · ' + (data.saved_int || 0) + ' kept in the library · the next task uses them');
+      draw();
+    } catch (error) {
+      say('did not save: ' + error.message, true);
+    } finally { mark(); }
+  }
+
+  $('save').onclick = save;
+  $('save2').onclick = save;
+  $('reload').onclick = () => { if (!dirty() || confirm('Drop the unsaved changes?')) load(); };
+  $('find').addEventListener('input', draw);
+  addEventListener('beforeunload', event => { if (dirty()) { event.preventDefault(); event.returnValue = ''; } });
+  load();
+})();
+</script>
+</body>
+</html>

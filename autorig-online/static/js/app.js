@@ -42,6 +42,7 @@ const App = {
             this.setupTabs();
         this.setupImageGeneration();
             this.setupUploadZone();
+            this.setupPasteDrop();
             this.setupForm();
         }
 
@@ -291,14 +292,71 @@ const App = {
         }
     },
 
-    taskCreateErrorMessage(status, data, text) {
-        const detail = data && typeof data.detail === 'string' ? data.detail.trim() : '';
-        if (detail) return detail;
-
+    /**
+     * Turns a failed response into a sentence for the visitor, in the visitor's
+     * language. Internal server text (5xx details, storage numbers, tracebacks)
+     * is never shown: it stays in the server log. Server errors that carry a
+     * code ({detail: {error_string}}) map to translation keys.
+     */
+    userFacingError(status, data, text, fallbackKey = 'error_generic') {
         const translatedOr = (key, fallback) => {
             const value = typeof t === 'function' ? t(key) : '';
             return value && value !== key ? value : fallback;
         };
+        const generic = () => translatedOr(fallbackKey, translatedOr('error_generic', 'Something went wrong. Please try again.'));
+        const raw = data && data.detail;
+        const code = raw && typeof raw === 'object' && !Array.isArray(raw)
+            ? String(raw.error_string || raw.code || '')
+            : '';
+        const CODE_KEYS = {
+            storage_paused: 'error_storage_paused',
+            disk_pressure: 'error_storage_paused',
+            server_busy: 'error_server_busy',
+            backend_restarting: 'error_service_unavailable',
+            rate_limited: 'error_rate_limited',
+            login_required: 'error_login_required',
+            payment_required: 'error_payment_required',
+            upload_too_large: 'error_upload_too_large',
+            // V3 intake (v3_intake.V3IntakeError codes)
+            unsupported_format: 'error_unsupported_format',
+            v3_upload_required: 'error_select_model_file',
+            invalid_zip: 'error_zip_without_model',
+            zip_without_model: 'error_zip_without_model',
+            invalid_glb: 'error_invalid_model',
+            fbx_unreadable: 'error_fbx_unreadable',
+        };
+        if (code && CODE_KEYS[code]) {
+            return translatedOr(CODE_KEYS[code], generic());
+        }
+        if (raw && typeof raw === 'object' && raw.user_message_bool && typeof raw.message_string === 'string') {
+            return raw.message_string;
+        }
+        const detail = typeof raw === 'string' ? raw.trim() : '';
+        const internal = /cache=|reserve=|deliverables preserved|disk reserve|disk is under pressure|traceback|exception|errno|\/srv\/|\/var\/|\.py\b/i;
+        if (detail && internal.test(detail)) {
+            return /cache=|reserve=|disk/i.test(detail)
+                ? translatedOr('error_storage_paused', 'New uploads are paused for a few minutes. Please try again later.')
+                : generic();
+        }
+        if (status === 413) {
+            return translatedOr('error_upload_too_large', 'This file is too large. Upload a GLB, FBX, or OBJ file up to 100MB.');
+        }
+        if (status === 429) {
+            return translatedOr('error_rate_limited', 'Too many attempts. Please wait a minute and try again.');
+        }
+        if (!status || status >= 500) {
+            return translatedOr('error_service_unavailable', 'The rigging service is temporarily unavailable. Please try again in a few minutes.');
+        }
+        if (detail && detail.length <= 300) return detail;
+        return generic();
+    },
+
+    taskCreateErrorMessage(status, data, text) {
+        const translatedOr = (key, fallback) => {
+            const value = typeof t === 'function' ? t(key) : '';
+            return value && value !== key ? value : fallback;
+        };
+        if (data && data.detail) return this.userFacingError(status, data, text, 'error_generic');
 
         if (status === 413) {
             return translatedOr(
@@ -740,6 +798,43 @@ const App = {
                 return { view_id_string: view.id, ...data };
             };
             const preflightRender = capture(views[0]);
+            // Hair, loose clothing and pose, from the four side renders on one
+            // sheet. Runs alongside the rig-type check; the review waits for it.
+            this._rigAppearancePromise = null;
+            if (window.RigAppearance) {
+                let untextured = true;
+                object.traverse?.((node) => {
+                    if (!node?.isMesh) return;
+                    const mats = Array.isArray(node.material) ? node.material : [node.material];
+                    if (mats.some((m) => m && m.name !== 'vision_detector_neutral_gray')) untextured = false;
+                });
+                const sides = views.filter((v) => ['front', 'back', 'left', 'right'].includes(v.id)).map(capture);
+                // No textures: also a front Z-depth, near = white, for the farm to
+                // repaint the character from. The camera's near and far planes are
+                // pulled in around the model so its depth spans the whole grey range.
+                let depth = '';
+                if (untextured) {
+                    const front = views.find((v) => v.id === 'front');
+                    const saved = { near: camera.near, far: camera.far, bg: scene.background, ground: ground.visible };
+                    try {
+                        camera.near = Math.max(0.001, dist - maxDim * 0.8);
+                        camera.far = dist + maxDim * 0.8;
+                        camera.updateProjectionMatrix();
+                        scene.overrideMaterial = new THREE.MeshDepthMaterial();
+                        scene.background = new THREE.Color(0x000000);
+                        ground.visible = false;
+                        depth = capture(front);
+                    } finally {
+                        scene.overrideMaterial = null;
+                        scene.background = saved.bg;
+                        ground.visible = saved.ground;
+                        camera.near = saved.near;
+                        camera.far = saved.far;
+                        camera.updateProjectionMatrix();
+                    }
+                }
+                this._rigAppearancePromise = window.RigAppearance.start(sides, { untextured, depth });
+            }
             const first = await analyze(views[0], preflightRender);
             // Array.map passes (value, index, array). Keep the index from being
             // mistaken for analyze()'s optional capturedImage argument.
@@ -831,6 +926,9 @@ const App = {
     buildRigDetectionSubmitPayload(detection, selectedRigKey) {
         const d = JSON.parse(JSON.stringify(detection));
         delete d.preflight_render_jpg_base64_string;
+        if (this._rigAppearancePanel) {
+            d.appearance = this._rigAppearancePanel.choice();
+        }
         const autoKey = this.rigDetectAutoKey(detection);
         const sel = String(selectedRigKey || 'humanoid').toLowerCase();
         if (sel === 'humanoid') {
@@ -1017,6 +1115,25 @@ const App = {
                 renderReviewCopy();
             });
 
+            this._rigAppearancePanel = null;
+            const ctaRow = review?.querySelector('.rig-detect-cta-row');
+            if (window.RigAppearance && this._rigAppearancePromise && ctaRow) {
+                const host = document.createElement('div');
+                ctaRow.parentNode.insertBefore(host, ctaRow);
+                const holdTimer = () => {
+                    // Someone ticking boxes is not done choosing: the countdown
+                    // must not start the job under them.
+                    if (interval) clearInterval(interval);
+                    interval = 0;
+                    if (hint) hint.textContent = '';
+                    if (startBtn && typeof t === 'function') {
+                        // The label without its countdown, in any language's brackets.
+                        startBtn.textContent = t('upload_rig_start_now_with_timer', { timer: '' }).split(/[(（]/)[0].trim();
+                    }
+                };
+                this._rigAppearancePanel = window.RigAppearance.mount(host, this._rigAppearancePromise, holdTimer, holdTimer);
+            }
+
             renderReviewCopy();
             refreshFooter();
             refreshStartBtn();
@@ -1202,8 +1319,8 @@ const App = {
             status.classList.remove('hidden');
             status.style.color = '';
             const label = ids.length === total
-                ? `${ids.length} task(s) created — open: `
-                : `${ids.length} of ${total} task(s) created — open: `;
+                ? t('image_gen_created_all', { count: ids.length })
+                : t('image_gen_created_some', { count: ids.length, total });
             status.appendChild(document.createTextNode(label));
             ids.forEach((id, i) => {
                 if (i) status.appendChild(document.createTextNode(' · '));
@@ -1232,7 +1349,7 @@ const App = {
             const chosen = Array.from(input.files || []);
             if (!chosen.length) return;
             if (nameEl) nameEl.textContent = chosen.length > 1
-                ? `${chosen.length} images` : chosen[0].name;
+                ? t('image_gen_files_count', { count: chosen.length }) : chosen[0].name;
             info?.classList.remove('hidden');
             this.startBatchGeneration(chosen, say, sayCreated);
         });
@@ -1243,7 +1360,7 @@ const App = {
         this.state.imageGenerationInProgress = true;
         if (nameEl) nameEl.textContent = file.name;
         info?.classList.remove('hidden');
-        say('Uploading and detecting the character...');
+        say(t('image_gen_status_uploading'));
         try {
             const body = new FormData();
             body.append('file', file);
@@ -1251,25 +1368,26 @@ const App = {
                 method: 'POST', body, credentials: 'same-origin'
             });
             if (resp.status === 401) {
-                say('Signing you in...');
+                say(t('image_gen_status_signing_in'));
                 window.location.href = '/auth/login';
                 return;
             }
             if (resp.status === 402) {
-                say('Opening credits...');
+                say(t('image_gen_status_opening_credits'));
                 window.location.href = '/buy-credits';
                 return;
             }
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) {
-                say(data.detail || `Generation could not start (HTTP ${resp.status})`, true);
+                say(this.userFacingError(resp.status, data, '', 'error_generation_start'), true);
                 this.state.imageGenerationInProgress = false;
                 return;
             }
-            say('Generating your character...');
+            say(t('image_gen_status_generating'));
             window.location.href = data.progress_url || `/task?id=${data.task_id}`;
         } catch (err) {
-            say(`Generation could not start: ${err}`, true);
+            console.error('Generation start failed:', err);
+            say(t('error_generation_start'), true);
             this.state.imageGenerationInProgress = false;
         }
     },
@@ -1343,10 +1461,50 @@ const App = {
         });
     },
     
+    setupPasteDrop() {
+        // Upload V3 (owner 2026-10-16): Ctrl+V with a picture or a file in the clipboard is an upload too, and a drop
+        // anywhere on the page lands in the one zone (the browser never opens the file instead of the site)
+        if (window.__autorigPasteDrop) return;
+        window.__autorigPasteDrop = true;
+        const zone = document.getElementById('upload-zone');
+        if (!zone) return;
+        const flash = () => { zone.classList.add('dragover'); setTimeout(() => zone.classList.remove('dragover'), 600); };
+        document.addEventListener('paste', (e) => {
+            const tag = (e.target && e.target.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable)) return;
+            const dt = e.clipboardData;
+            if (!dt) return;
+            let files = Array.from(dt.files || []);
+            if (!files.length && dt.items) {
+                files = Array.from(dt.items).filter((it) => it.kind === 'file').map((it) => it.getAsFile()).filter(Boolean);
+            }
+            if (!files.length || this.state.taskSubmitInProgress) return;
+            e.preventDefault();
+            files = files.map((f, i) => (f.name && f.name !== 'image.png') ? f
+                : new File([f], `pasted-${Date.now()}-${i + 1}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type }));
+            flash();
+            this.handleFilesSelected(files);
+        });
+        window.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            if (!(e.target && e.target.closest && e.target.closest('#upload-zone, #image-zone'))) zone.classList.add('dragover');
+        });
+        window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) zone.classList.remove('dragover'); });
+        window.addEventListener('drop', (e) => {
+            if (e.target && e.target.closest && e.target.closest('#upload-zone, #image-zone')) return;   // the zone's own handler
+            e.preventDefault();
+            zone.classList.remove('dragover');
+            if (this.state.taskSubmitInProgress) return;
+            const files = e.dataTransfer && e.dataTransfer.files;
+            if (files && files.length) this.handleFilesSelected(files);
+        });
+    },
+
     routeImageToGeneration(fileOrFiles) {
         const files = Array.isArray(fileOrFiles) ? fileOrFiles : [fileOrFiles];
         const file = files[0];
-        document.querySelector('.tab[data-tab="image"]')?.click();
+        // Upload V3 (owner 2026-10-16): no second panel - the picture goes to generation from the one zone, its
+        // status (#image-gen-status) sits under that zone
         const input = document.getElementById('image-input');
         if (input) {
             try {
@@ -1359,7 +1517,7 @@ const App = {
                 // can still pick the file through the panel's own input.
             }
         }
-        document.getElementById('image-panel')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        document.getElementById('upload-zone')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     },
 
     /**
@@ -1370,18 +1528,54 @@ const App = {
     handleFilesSelected(fileList) {
         const files = Array.from(fileList || []);
         if (!files.length) return;
-        const isImage = (f) => ['.png', '.jpg', '.jpeg', '.webp']
-            .includes('.' + String(f.name).split('.').pop().toLowerCase());
-        const images = files.filter(isImage);
-        const models = files.filter((f) => !isImage(f));
-        if (images.length) {
-            this.routeImageToGeneration(images);
+        const ext = (f) => '.' + String(f.name).split('.').pop().toLowerCase();
+        const models = files.filter((f) => this.V3_MODEL_EXTS.includes(ext(f)));
+        // Upload V3: pictures alone are the image -> character flow; pictures dropped together with a model are its
+        // textures and travel with it.
+        if (!models.length) {
+            const images = files.filter((f) => ['.png', '.jpg', '.jpeg', '.webp'].includes(ext(f)));
+            if (images.length === files.length) {
+                this.routeImageToGeneration(images);
+                return;
+            }
+            alert(t('error_select_model_file'));
             return;
         }
         if (models.length > 1) {
-            alert('One model per rig task - starting with the first file. Drop images to create several tasks at once.');
+            alert(t('error_one_model_per_task'));
+            return;
+        }
+        const companions = files.filter((f) => f !== models[0] && this.V3_COMPANION_EXTS.includes(ext(f)));
+        if (companions.length || ext(models[0]) === '.gltf') {
+            this.packModelWithCompanions(models[0], companions)
+                .then((zip) => this.handleFileSelect(zip))
+                .catch((err) => { console.error('ZIP packing failed:', err); alert(t('error_generic')); });
+            return;
         }
         this.handleFileSelect(models[0]);
+    },
+
+    // Every mesh format the V3 intake accepts (v3_intake.sniff_format: GLB, FBX binary/ASCII, OBJ, ZIP with a model
+    // and its textures; a .gltf travels in a ZIP with its .bin and images).
+    V3_MODEL_EXTS: ['.glb', '.gltf', '.fbx', '.obj', '.zip'],
+    V3_COMPANION_EXTS: ['.mtl', '.bin', '.png', '.jpg', '.jpeg', '.webp', '.tga', '.bmp', '.tif', '.tiff', '.dds', '.exr', '.hdr', '.ktx2'],
+
+    async packModelWithCompanions(model, companions) {
+        if (!window.JSZip) {
+            await new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+                script.onload = resolve;
+                script.onerror = reject;
+                document.head.appendChild(script);
+            });
+        }
+        const zip = new window.JSZip();
+        zip.file(model.name, model);
+        companions.forEach((f) => zip.file(f.name, f));
+        const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 4 } });
+        const stem = String(model.name).replace(/\.[^.]+$/, '') || 'model';
+        return new File([blob], `${stem}.zip`, { type: 'application/zip' });
     },
 
     async startBatchGeneration(files, say, sayCreated) {
@@ -1392,8 +1586,8 @@ const App = {
         for (let i = 0; i < total; i++) {
             const file = files[i];
             say(total > 1
-                ? `Starting ${i + 1} of ${total}: ${file.name}...`
-                : 'Uploading and detecting the character...');
+                ? t('image_gen_status_batch_item', { index: i + 1, total, name: file.name })
+                : t('image_gen_status_uploading'));
             try {
                 const body = new FormData();
                 body.append('file', file);
@@ -1405,7 +1599,7 @@ const App = {
                     // credits ran out part-way: keep what was started and send
                     // the user where they can top up
                     if (created.length) {
-                        say(`Started ${created.length} of ${total}; out of credits - opening the credits page...`);
+                        say(t('image_gen_status_batch_out_of_credits', { started: created.length, total }));
                         await new Promise((r) => setTimeout(r, 1200));
                     }
                     window.location.href = '/buy-credits';
@@ -1413,16 +1607,17 @@ const App = {
                 }
                 const data = await resp.json().catch(() => ({}));
                 if (!resp.ok) {
-                    say(`${file.name}: ${data.detail || `HTTP ${resp.status}`}`, true);
+                    say(`${file.name}: ${this.userFacingError(resp.status, data, '', 'error_generation_start')}`, true);
                     continue;
                 }
                 created.push(data.task_id);
             } catch (err) {
-                say(`${file.name}: ${err}`, true);
+                console.error('Generation start failed:', err);
+                say(`${file.name}: ${t('error_generation_start')}`, true);
             }
         }
         this.state.imageGenerationInProgress = false;
-        if (!created.length) { say('No task could be started', true); return; }
+        if (!created.length) { say(t('image_gen_status_none_started'), true); return; }
         if (created.length === 1) {
             window.location.href = `/task?id=${created[0]}`;
             return;
@@ -1434,7 +1629,7 @@ const App = {
         if (this.state.taskSubmitInProgress) {
             return;
         }
-        const allowedExtensions = ['.glb', '.fbx', '.obj'];
+        const allowedExtensions = this.V3_MODEL_EXTS;
         const imageExtensions = ['.png', '.jpg', '.jpeg', '.webp'];
         const ext = '.' + file.name.split('.').pop().toLowerCase();
 
@@ -1447,7 +1642,7 @@ const App = {
         }
 
         if (!allowedExtensions.includes(ext)) {
-            alert('Please select a GLB, FBX or OBJ model - or drop a PNG/JPG/WEBP picture to generate a character from it');
+            alert(t('error_select_model_file'));
             return;
         }
         
@@ -1542,26 +1737,17 @@ const App = {
         }
 
         const busyMode = formData.get('source') === 'upload' ? 'upload' : 'link';
+        try { window.autorigFunnel && window.autorigFunnel.track('upload_start', { props: { via: busyMode } }); } catch (e) { /* ignore */ }
         const isUpload = busyMode === 'upload';
         this.setConvertFormBusy(true, busyMode);
 
+        // Upload V3 (owner 2026-10-11): no rig-type window. The file goes straight to a V3 task; the session agent
+        // chooses the body plan (biped, quadruped, serpent, multi-limb, prop …) by itself.
         const overlay = document.getElementById('convert-form-busy');
         const rigLayout = document.getElementById('rig-detect-layout');
-        const viewerHost = document.getElementById('rig-detect-viewer-host');
         const rigCloud = document.getElementById('rig-detect-cloud');
         const rigReview = document.getElementById('rig-detect-review');
-
-        overlay?.classList.add('form-busy--rig-detect');
-        document.body.classList.add('rig-detect-modal-open');
-        const rigScrimEl = document.getElementById('rig-detect-scrim');
-        rigScrimEl?.classList.remove('hidden');
-        rigScrimEl?.setAttribute('aria-hidden', 'false');
-        rigLayout?.classList.remove('hidden');
-        rigCloud?.classList.add('hidden');
-        rigReview?.classList.add('hidden');
-        overlay?.classList.remove('rig-detect--review-phase');
-        this.refreshRigDetectViewerTitle('analyze');
-        this.bindRigDetectModalWidthSync();
+        rigLayout?.classList.add('hidden');
 
         // Disable button (visible on link tab)
         if (startBtn) {
@@ -1571,44 +1757,11 @@ const App = {
 
         let detectionDispose = () => {};
         try {
-            this.setConvertFormBusyMessage('upload_rig_detect_analyzing');
-            this.setConvertFormUploadProgress(null);
-            const sourceInfo = isUpload
-                ? {
-                    file: this.state.selectedFile,
-                    ext: '.' + String(this.state.selectedFile?.name || '').split('.').pop().toLowerCase()
-                }
-                : {
-                    url: linkVal,
-                    ext: '.' + String(linkVal || '').split('?')[0].split('#')[0].split('.').pop().toLowerCase()
-                };
-            const { detection, dispose: dDispose } = await this.runHiddenAnimalDetection(sourceInfo, { viewerHost: viewerHost || null });
-            detectionDispose = dDispose;
-
-            let selectedRigKey = this.rigDetectReviewInitialKey(detection);
-            if (detection) {
-                selectedRigKey = await this.waitRigDetectReview(detection, selectedRigKey);
-            }
-            detectionDispose();
-            detectionDispose = () => {};
-
-            rigLayout?.classList.add('hidden');
-            overlay?.classList.remove('form-busy--rig-detect', 'rig-detect--review-phase');
-            document.body.classList.remove('rig-detect-modal-open');
-            const rigScrimDone = document.getElementById('rig-detect-scrim');
-            rigScrimDone?.classList.add('hidden');
-            rigScrimDone?.setAttribute('aria-hidden', 'true');
-            rigReview?.classList.add('hidden');
-            rigCloud?.classList.add('hidden');
-
-            if (detection) {
-                this.applyRigSelectionToFormData(formData, detection, selectedRigKey);
-            }
-
-            const rigProfileKey = this.getTaskCreateRigProfileKey(selectedRigKey);
+            formData.append('pipeline', 'v3');
+            const rigProfileKey = 'v3';
             const inputFp = this.getTaskCreateInputFingerprint(isUpload, this.state.selectedFile, linkVal);
             const dedupeKey = `${busyMode}|${inputFp}|${rigProfileKey}`;
-            if (this.isTaskCreateDeduped(dedupeKey)) {
+            if (!this.state.taskCreateRetrying && this.isTaskCreateDeduped(dedupeKey)) {
                 alert(typeof t === 'function' ? t('error_task_create_duplicate_recent') : 'Please wait before creating the same task again.');
                 return;
             }
@@ -1642,6 +1795,8 @@ const App = {
             }
 
             if (ok) {
+                this.clearTaskCreateRetry();
+                try { window.autorigFunnel && window.autorigFunnel.track('task_created', { task_id: data.task_id, props: { via: busyMode } }); } catch (e) { /* ignore */ }
                 window.location.href = `/task?id=${data.task_id}`;
             } else {
                 if (status === 401) {
@@ -1650,12 +1805,12 @@ const App = {
                 } else if (status === 402) {
                     window.location.href = '/buy-credits';
                 } else {
-                    alert(this.taskCreateErrorMessage(status, data, responseText));
+                    this.taskCreateFailed(status, data, responseText, isUpload);
                 }
             }
         } catch (error) {
             console.error('Submit error:', error);
-            alert(t('error_generic'));
+            this.taskCreateFailed(0, null, '', isUpload);
         } finally {
             try {
                 detectionDispose();
@@ -1680,6 +1835,80 @@ const App = {
         }
     },
     
+    // ---------------------------------------------------------------- task create failures (Upload V3)
+    TASK_CREATE_RETRYABLE: [0, 429, 500, 502, 503, 504],
+    TASK_CREATE_MAX_RETRIES: 40,
+
+    uploadStatusEl() {
+        let box = document.getElementById('upload-status');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'upload-status';
+            box.className = 'upload-status';
+            box.setAttribute('role', 'status');
+            box.setAttribute('aria-live', 'polite');
+            const panel = document.getElementById('upload-panel') || document.getElementById('convert-form');
+            panel?.appendChild(box);
+        }
+        return box;
+    },
+
+    showUploadStatus(text, kind) {
+        const box = this.uploadStatusEl();
+        if (!box) return;
+        box.textContent = text || '';
+        box.dataset.kind = kind || 'info';
+        box.hidden = !text;
+        const err = kind === 'error';
+        box.style.cssText = 'margin:12px 0 0;padding:10px 14px;border-radius:10px;font-size:14px;line-height:1.45;'
+            + (err ? 'background:rgba(255,122,138,.12);border:1px solid rgba(255,122,138,.45);color:#ffb3bd'
+                : 'background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.45);color:#d6d8ff');
+    },
+
+    clearTaskCreateRetry() {
+        clearTimeout(this.state.taskCreateRetryTimer);
+        clearInterval(this.state.taskCreateCountdown);
+        this.state.taskCreateRetrying = false;
+        this.state.taskCreateAttempts = 0;
+        this.showUploadStatus('', 'info');
+    },
+
+    taskCreateFailed(status, data, text, isUpload) {
+        const tf = (key, fallback, rep) => {
+            const v = typeof t === 'function' ? t(key, rep) : '';
+            return v && v !== key ? v : fallback;
+        };
+        try { window.autorigFunnel && window.autorigFunnel.track('task_create_failed', { props: { status: Number(status) || 0, attempt: (this.state.taskCreateAttempts || 0) + 1 } }); } catch (e) { /* ignore */ }
+        const retryable = this.TASK_CREATE_RETRYABLE.includes(Number(status) || 0);
+        if (!retryable || !isUpload || !this.state.selectedFile) {
+            this.clearTaskCreateRetry();
+            this.showUploadStatus(this.taskCreateErrorMessage(status, data, text), 'error');
+            return;
+        }
+        const attempt = (this.state.taskCreateAttempts || 0) + 1;
+        this.state.taskCreateAttempts = attempt;
+        if (attempt > this.TASK_CREATE_MAX_RETRIES) {
+            this.state.taskCreateRetrying = false;
+            this.showUploadStatus(tf('upload_retry_gave_up', 'The server is still busy. Your file is kept on this page: drop it again in a few minutes.'), 'error');
+            return;
+        }
+        // 5, 10, 20, 40 s, then every 60 s: a short pause is retried quickly, a long one does not hammer the server
+        let wait = Math.min(60, 5 * Math.pow(2, attempt - 1));
+        this.state.taskCreateRetrying = true;
+        const tick = () => {
+            this.showUploadStatus(tf('upload_retrying', `The server is busy. Your file is safe on this page; retrying in ${wait} s…`, { seconds: wait }), 'wait');
+        };
+        tick();
+        clearInterval(this.state.taskCreateCountdown);
+        this.state.taskCreateCountdown = setInterval(() => { wait = Math.max(0, wait - 1); tick(); }, 1000);
+        clearTimeout(this.state.taskCreateRetryTimer);
+        this.state.taskCreateRetryTimer = setTimeout(() => {
+            clearInterval(this.state.taskCreateCountdown);
+            this.showUploadStatus(tf('upload_retry_now', 'Retrying…'), 'wait');
+            this.submitTask();
+        }, wait * 1000);
+    },
+
     /**
      * Load task history
      */
@@ -1741,7 +1970,16 @@ const App = {
 
             // Use TaskCard component if available
             if (typeof TaskCard !== 'undefined') {
-                grid.innerHTML = items.map(it => TaskCard.render(it, { currentSort: 'date' })).join('');
+                // Build off-DOM and swap once the first posters (already cached from the server-rendered cards)
+                // are decoded, so the crawlable cards never flash.
+                const next = document.createElement('div');
+                next.innerHTML = items.map((it, i) => TaskCard.render(it, { currentSort: 'date', eager: i < 2 })).join('');
+                const firstImgs = Array.from(next.querySelectorAll('img.tc-thumb')).slice(0, 4);
+                await Promise.race([
+                    Promise.all(firstImgs.map(im => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()))),
+                    new Promise(r => setTimeout(r, 1200))
+                ]);
+                grid.replaceChildren(...Array.from(next.childNodes));
                 TaskCard.attachHandlers(grid, { currentSort: 'date' });
             } else {
                 // Fallback if TaskCard not loaded
@@ -2230,7 +2468,7 @@ const App = {
                     navigatingAway = true;
                     window.location.href = '/buy-credits';
                 } else {
-                    alert(data.detail || t('error_generic'));
+                    alert(this.userFacingError(response.status, data, '', 'error_generic'));
                 }
             }
         } catch (error) {

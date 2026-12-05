@@ -1,5 +1,6 @@
 // Preview capture page: /static/capture4.html?run=<run>. The farm's capture script opens it, waits for
 // window.autorigCapture4.ready and asks for frames (shot): the same viewer the task page shows, one frame per call.
+// Owner 2026-11-29: the original rig file, never a light copy (no ?view).
 import { createViewer } from './viewer.js';
 
 const q = new URLSearchParams(location.search);
@@ -17,11 +18,14 @@ const ORDER = [/^run(ning)?$/i, /run/i, /gallop/i, /trot/i, /^walk(ing)?$/i, /wa
     const base = `/api/mt/files/${run}/rig/`;
     const viewer = createViewer(document.getElementById('v'));
     const rig = isLab ? null : await fetch(`${base}rig.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    await viewer.load(isLab ? lab : `${base}rigged.glb?view=2`, { rigged: true, intro: 'none' });
-    const front = rig && rig.body && rig.body.forward_axis ? String(rig.body.forward_axis) : '+z';
+    await viewer.load(isLab ? lab : `${base}rigged.glb`, { rigged: true, intro: 'none' });
+    const fa = rig && (rig.forward_axis || (rig.body && rig.body.forward_axis));   // rig.json keeps it at the top level
+    const front = fa ? String(fa) : '+z';
     viewer.setFront(front);
+    if (q.get('look')) viewer.setLook(String(q.get('look')));   // a review clip in one of the looks
     cap.front = front;
     cap.clips = viewer.clips;
+    cap.face = viewer.isFace;                             // a face rig: the review clip frames the face
     let pick = null;
     for (const re of ORDER) { pick = cap.clips.find((c) => re.test(c.name)); if (pick) break; }
     pick = pick || cap.clips[0] || null;
