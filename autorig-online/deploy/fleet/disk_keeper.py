@@ -30,6 +30,16 @@ sys.path.insert(0, "/srv/autorig/fleet")
 import media_retention as mr  # noqa: E402  (its roots and protections)
 
 KEEP_GB, TARGET_GB, MIN_AGE_H = 50.0, 55.0, 2.0
+# 2026-10-21: the autopost conveyor (red_autopost/runs) cleans itself after every post (post_cleanup.py) and
+# drops unposted runs after 26 h (autopost sweep); the 2-h pressure rule there killed pictures waiting for
+# their clip slot and productions in flight, for 0.2 GB a tick. The keeper waits 26 h under these roots.
+WORK_ROOTS = ("/srv/autorig/data/red_autopost/runs/", "/srv/autorig/data/red_autopost/work/",
+              "/srv/autorig/data/red_autopost3/runs/",   # 2026-10-30: autopost3 keeps clips for likes-driven
+              # continuations and posts after the civitai window; the 2-h rule emptied 36 clips and 122 pictures
+              "/srv/autorig/data/red_autopost/intake/",
+              "/srv/autorig/data/red_film/upscaled/")   # 2026-10-21: the upscaled start frames, cached by content;
+              # the 2-h rule deleted one between the production's start and its H3 takes (eb951bba-s1, 10:44)
+WORK_MIN_AGE_H = 26.0
 VIDEO = {".mp4", ".webm", ".mov", ".mkv", ".avi"}
 AUDIO = {".mp3", ".wav", ".flac", ".m4a", ".ogg", ".aac"}
 BOTS = [pathlib.Path("/srv/autorig/data/nsfwbot"), pathlib.Path("/srv/autorig/data/devbot")]
@@ -147,7 +157,8 @@ def pressure(state):
                     st = os.lstat(p)
                 except OSError:
                     continue
-                if now - st.st_mtime < MIN_AGE_H * 3600:
+                min_age = WORK_MIN_AGE_H if p.startswith(WORK_ROOTS) else MIN_AGE_H
+                if now - st.st_mtime < min_age * 3600:
                     continue
                 if p.startswith(mr.RF + "render/") and os.path.relpath(p, mr.RF + "render").replace(os.sep, "/") in refs:
                     continue
@@ -169,7 +180,8 @@ def pressure(state):
 
 def alert(state):
     left = free_gb()
-    if left >= KEEP_GB or time.time() - state.get("alerted_at", 0) < 3 * 3600 or DRY:
+    # Owner 2026-11-29: only the critical case reaches DEV - under 15 GB (new tasks pause at 10), twice a day.
+    if left >= 15.0 or time.time() - state.get("alerted_at", 0) < 12 * 3600 or DRY:
         return
     try:
         body = urllib.parse.urlencode({"agent": "Disk keeper", "project": "VPS", "kind": "text", "caption":

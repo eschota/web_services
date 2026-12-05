@@ -1,0 +1,33 @@
+{
+    "_comment":  "f12-ai (2026-10-07, owner: 4090 and F12 must render clips and also serve LLM jobs when the other nodes are busy). RTX 3080 Ti 12 GB, shared with the farm ComfyUI (backend 127.0.0.1:8289 behind the GPU arbiter 8288). Pinned to qwen35-9b-uncensored; weights and the CUDA 13 llama.cpp build b10709 copied from worker-4090 over the LAN. Yields the GPU to ComfyUI, treats an unreachable ComfyUI as busy (the arbiter may have handed the card to Hunyuan), asks an idle ComfyUI to free its cache when the VRAM is short. Runs only while the ComfyUI backend runs (ensure.ps1). Keys: README.md.",
+    "node_name":  "f12-ai",
+    "listen_host":  "127.0.0.1",
+    "listen_port":  5480,
+    "token_file":  "token.txt",
+    "model_id":  "qwen35-9b-uncensored",
+    "weights":  "C:\\ProgramData\\AutoRig\\ai-node\\models\\qwen35-9b-uncensored-Q4_K_M.gguf",
+    "mmproj":  "C:\\ProgramData\\AutoRig\\ai-node\\models\\qwen35-9b-uncensored-mmproj-BF16.gguf",
+    "context_tokens":  8192,
+    "max_output_tokens":  4096,
+    "reasoning":  "off",
+    "vram_need_mb":  8800,
+    "vram_margin_mb":  1024,
+    "llama_server":  "C:\\ProgramData\\AutoRig\\ai-node\\llama\\llama-server.exe",
+    "llama_port":  8092,
+    "ngl":  99,
+    "extra_llama_args":  [
+
+                         ],
+    "llama_log_file":  "llama-server.log",
+    "nvidia_smi":  "C:\\Windows\\System32\\nvidia-smi.exe",
+    "comfy_url":  "http://127.0.0.1:8289",
+    "comfy_poll_seconds":  3,
+    "comfy_wait_seconds":  300,
+    "comfy_unreachable_is_busy":  true,
+    "free_comfy_when_idle":  true,
+    "keepalive_seconds":  120,
+    "max_tasks":  4,
+    "log_file":  "ai-node.log",
+    "converter_status_url":  "http://127.0.0.1:5198/api-converter-glb/server-status",
+    "converter_token_file":  "C:\\ProgramData\\AutoRig\\hunyuan_api_token"
+}

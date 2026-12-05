@@ -12,7 +12,7 @@ param([switch]$Install, [switch]$UserTask, [string]$Box = '', [string]$HomeDir =
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$AgentVersion = 'fleet-agent/2026-10-13a'
+$AgentVersion = 'fleet-agent/2026-10-13c'
 $Api = 'https://autorig.online/api/fleet'
 $Home_ = if ($HomeDir) { $HomeDir } else { 'C:\ProgramData\AutoRig\fleet-agent' }
 $LogFile = Join-Path $Home_ 'agent.log'
@@ -376,7 +376,60 @@ public static class AutoRigDiskTemp {
             if (Test-Path -LiteralPath $lg) { $fr.log_tail = ((Get-Content -LiteralPath $lg -Tail 3 -ErrorAction SilentlyContinue) -join ' | ') }
         }
     } catch {}
+    try {
+        if ($fr.path) {
+            $rhome = Split-Path -Parent $fr.path
+            $fr.dirs_mb = [ordered]@{}
+            foreach ($dn in 'work', 'bundles') {
+                $dp = Join-Path $rhome $dn
+                if (Test-Path -LiteralPath $dp) {
+                    $sz = 0
+                    Get-ChildItem -LiteralPath $dp -Recurse -File -Force -ErrorAction SilentlyContinue | ForEach-Object { $sz += $_.Length }
+                    $fr.dirs_mb[$dn] = [math]::Round($sz / 1MB, 1)
+                }
+            }
+            $fr.free_gb = [math]::Round((Get-PSDrive -Name ($fr.path.Substring(0, 1))).Free / 1GB, 1)
+        }
+    } catch {}
     $report.farm_runner = $fr
+
+    # One-shot directives (2026-10-13), authored on the server per box (/api/fleet/directives/<box>); each id runs once.
+    # restart_converter_if_jammed: the converter holds only Pending AI-vision tasks (never leased) and accepts nothing:
+    # its scheduled task is stopped and started again. Anything else about the box is left alone.
+    function Invoke-ConverterUnjam($dv) {
+        try { $st = Invoke-RestMethod -Uri 'http://127.0.0.1:7000/api-converter-glb/server-status' -TimeoutSec 15 } catch { return 'conditions not met: status unreachable' }
+        $procs = @($st.processing_tasks); $pend = @($st.pending_tasks)
+        if ($procs.Count -gt 0 -or $pend.Count -eq 0) { return 'conditions not met' }
+        foreach ($t in $pend) { if ([string]$t.type -ne 'AiVisionTask') { return 'conditions not met' } }
+        if ($st.accepting_autorig -ne $false) { return 'conditions not met' }
+        $tn = [string]$dv.task_name
+        if (-not $tn -or -not (Get-ScheduledTask -TaskName $tn -ErrorAction SilentlyContinue)) { return 'no such task' }
+        Stop-ScheduledTask -TaskName $tn -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 5
+        $lp = (Get-NetTCPConnection -LocalPort 7000 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess
+        if ($lp) { Stop-Process -Id $lp -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3 }
+        Start-ScheduledTask -TaskName $tn
+        Start-Sleep -Seconds 45
+        try {
+            $s2 = Invoke-RestMethod -Uri 'http://127.0.0.1:7000/api-converter-glb/server-status' -TimeoutSec 15
+            return ('restarted; pending=' + @($s2.pending_tasks).Count + ' accepting_autorig=' + [string]$s2.accepting_autorig)
+        } catch { return 'restarted; status not back yet' }
+    }
+    try {
+        $dirs = Invoke-RestMethod -Uri ($Api + '/directives/' + $Box) -TimeoutSec 15
+        $doneIds = @(); if ($state.ContainsKey('directives_done')) { $doneIds = @($state['directives_done']) }
+        foreach ($dv in @($dirs.directives)) {
+            if (-not $dv.id -or ($doneIds -contains [string]$dv.id)) { continue }
+            if ([string]$dv.action -eq 'restart_converter_if_jammed') {
+                $res = Invoke-ConverterUnjam $dv
+                $report.directive = [ordered]@{ id = [string]$dv.id; action = [string]$dv.action; result = $res }
+                Log ('directive ' + $dv.id + ': ' + $res)
+                if (-not $res.StartsWith('conditions not met')) { $doneIds += [string]$dv.id }
+            }
+        }
+        $state['directives_done'] = $doneIds
+        try { $state | ConvertTo-Json -Depth 5 -Compress | Set-Content -Path $StateFile -Encoding utf8 } catch {}
+    } catch {}
 
     $body = $report | ConvertTo-Json -Depth 6 -Compress
     $bytes = [Text.Encoding]::UTF8.GetBytes($body)

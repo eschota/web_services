@@ -31,7 +31,10 @@ MAX_RESULT = 500 * 1024 * 1024                                       # streamed 
 WAIT_S = 25                                                            # long-poll: /next blocks this long on the server
 IDLE = 0x00000040
 NO_WINDOW = 0x08000000
-VERSION = "farm-runner/2026-10-13a"
+VERSION = "farm-runner/2026-10-13d"
+CHUNK = 8 * 1024 * 1024                                                # inputs come in ranged chunks, each with its own timeout
+CANCELLED = set()                                                      # jobs the queue cancelled while they run
+MIN_FREE_GB = 20                                                       # no job is taken below this free space
 
 
 def log(*parts):
@@ -75,6 +78,35 @@ def post_file(path, fp, headers, timeout=1800):
             req.add_header(k, v)
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode() or "{}")
+
+
+def fetch_input(jid, name, dest):
+    """A job input to disk in 8 MB ranges: one stalled read costs one chunk (60 s, retried), never the whole job."""
+    total, pos = None, 0
+    with open(dest, "wb") as fh:
+        while total is None or pos < total:
+            last = None
+            for attempt in range(6):
+                try:
+                    req = urllib.request.Request(API + f"/jobs/{jid}/input/{name}", method="GET")
+                    req.add_header("Authorization", "Bearer " + KEY)
+                    req.add_header("User-Agent", VERSION)
+                    req.add_header("Range", f"bytes={pos}-{pos + CHUNK - 1}")
+                    with urllib.request.urlopen(req, timeout=60) as r:
+                        data = r.read()
+                        cr = r.headers.get("Content-Range")                # bytes a-b/total (206), none for a full 200
+                        total = int(cr.split("/")[1]) if cr else len(data)
+                    fh.write(data)
+                    pos += len(data)
+                    last = None
+                    break
+                except Exception as exc:                                   # noqa: BLE001
+                    last = exc
+                    time.sleep(2 * (attempt + 1))
+            if last is not None:
+                raise last
+            if not data:
+                break
 
 
 def call(method, path, body=None, headers=None, timeout=60, raw=False):
@@ -125,8 +157,18 @@ def cpu_busy_percent():
     return round(100 * (1 - didle / dtotal)) if dtotal > 0 else 0
 
 
+def free_gb():
+    try:
+        return shutil.disk_usage(str(HOME)).free / 2 ** 30
+    except OSError:
+        return 999.0
+
+
 def box_busy(own_load_ok_percent=70):
     """'' when free, else a short reason."""
+    gb = free_gb()
+    if gb < MIN_FREE_GB:                                               # a full drive: no job, whatever else is idle
+        return f"disk {gb:.0f} GB free (< {MIN_FREE_GB})"
     st = _get_json("http://127.0.0.1:7000/api-converter-glb/server-status")
     if st:
         n = len(st.get("processing_tasks") or []) + len(st.get("pending_tasks") or []) + int(st.get("queue_size") or 0)
@@ -178,6 +220,8 @@ def run_job(spec):
     work = HOME / "work" / jid
     shutil.rmtree(work, ignore_errors=True)
     inp, out = work / "in", work / "out"
+    if free_gb() < MIN_FREE_GB:                                        # the drive filled while the job waited
+        raise OSError(f"disk {free_gb():.1f} GB free (< {MIN_FREE_GB})")
     inp.mkdir(parents=True)
     out.mkdir(parents=True)
     status, exit_code, error = "error", 1, ""
@@ -188,6 +232,7 @@ def run_job(spec):
             try:
                 if call("POST", f"/jobs/{jid}/heartbeat", {}, timeout=20).get("state") == "cancelled":
                     log("job", jid, "cancelled by the queue")
+                    CANCELLED.add(jid)
             except Exception:                                          # noqa: BLE001
                 pass
 
@@ -198,7 +243,7 @@ def run_job(spec):
             bundles[bname] = str(bundle_dir(bname, brev))
         bundle = next(iter(bundles.values()), "")
         for name in (spec.get("inputs") or {}):
-            (inp / name).write_bytes(call("GET", f"/jobs/{jid}/input/{name}", raw=True, timeout=300))
+            fetch_input(jid, name, inp / name)
         sub = {"{python}": sys.executable, "{bundle}": bundle, "{in}": str(inp), "{out}": str(out)}
         sub.update({"{bundle_" + k + "}": v for k, v in bundles.items()})
         cmd = []
@@ -206,17 +251,28 @@ def run_job(spec):
             for k, v in sub.items():
                 part = part.replace(k, v)
             cmd.append(part)
+        if sys.version_info < (3, 11):                                 # -P (safe path) is 3.11+: older boxes drop the flag
+            cmd = [c for c in cmd if c != "-P"]                        # and use the env switch (3.10 ignores it harmlessly)
         env = dict(os.environ)
         env.update({str(k): str(v) for k, v in (spec.get("env") or {}).items()})
         env.update(PYTHONPATH=os.pathsep.join(list(bundles.values()) + [env.get("PYTHONPATH", "")]), OMP_NUM_THREADS="2",
-                   OPENBLAS_NUM_THREADS="2", MKL_NUM_THREADS="2", PYTHONUTF8="1", FARM_JOB_ID=jid,
+                   OPENBLAS_NUM_THREADS="2", MKL_NUM_THREADS="2", PYTHONUTF8="1", PYTHONSAFEPATH="1", FARM_JOB_ID=jid,
                    FARM_BOX=BOX)
         log("job", jid, spec.get("kind"), "start")
         with open(out / "_stdout.txt", "wb") as so:
             p = subprocess.Popen(cmd, cwd=str(out), env=env, stdout=so, stderr=subprocess.STDOUT,
                                  creationflags=(IDLE | NO_WINDOW) if os.name == "nt" else 0)
             try:
-                exit_code = p.wait(timeout=float(spec.get("timeout") or 900))
+                end = time.time() + float(spec.get("timeout") or 900)
+                while True:                                            # a cancelled job's process is stopped, not waited for
+                    try:
+                        exit_code = p.wait(timeout=3)
+                        break
+                    except subprocess.TimeoutExpired:
+                        if jid in CANCELLED:
+                            raise
+                        if time.time() > end:
+                            raise
             except subprocess.TimeoutExpired:
                 subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True) if os.name == "nt" \
                     else p.kill()
@@ -249,6 +305,14 @@ def run_job(spec):
     shutil.rmtree(work, ignore_errors=True)
 
 
+def sweep_work(keep=()):
+    """Work folders of finished or dead jobs (a crash, a kill, a full drive) never stay."""
+    wd = HOME / "work"
+    for d in (wd.iterdir() if wd.is_dir() else []):
+        if d.name not in keep:
+            shutil.rmtree(d, ignore_errors=True)
+
+
 def main():
     if not BOX or not KEY:
         log("box.txt / key missing in", HOME)
@@ -263,6 +327,8 @@ def main():
     cpu_busy_percent()
     while True:
         try:
+            if not RUNNING:
+                sweep_work()
             busy = "" if RUNNING else box_busy()
             r = call("POST", "/next", {"busy": busy, "running": RUNNING, "wait": 0 if RUNNING else WAIT_S,
                                        "info": {"v": VERSION, "sha": SHA, "py": sys.version.split()[0]}},

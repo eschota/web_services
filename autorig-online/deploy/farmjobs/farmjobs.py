@@ -42,6 +42,7 @@ DB = HOME / "jobs.sqlite3"
 RESULTS = HOME / "results"
 KEYS = pathlib.Path(os.environ.get("FARMJOBS_KEYS", "/srv/autorig/secrets/farmjobs.json"))
 BUNDLES = {                      # name -> (root, [sub paths], suffixes shipped)
+    "retopo": ("/srv/autorig/retopo", ["retopo_farm.py", "retopo_blender.py"], (".py",)),   # quad retopology LODs (task viewer, 2026-11-30)
     "mt": ("/srv/autorig/data/motion_transfer", ["mt"], (".py", ".json", ".txt")),
     "census": ("/srv/autorig/census", ["census.py"], (".py",)),
     "backend_min": ("/srv/autorig/current/autorig-online/backend", ["fbx_ascii.py", "v3_intake.py"], (".py",)),
@@ -252,9 +253,29 @@ class Handler(BaseHTTPRequestHandler):
                     path = (spec.get("inputs") or {}).get(parts[3])
                     if not path:
                         return self._json(404, {"error": "no such input"})
-                    return self._send(200, pathlib.Path(path).read_bytes(), "application/octet-stream")
+                    fp = pathlib.Path(path)
+                    size = fp.stat().st_size
+                    rng = self.headers.get("Range") or ""
+                    start, end = 0, size - 1
+                    if rng.startswith("bytes="):                      # the runner takes inputs in ranged chunks
+                        a, _, b = rng[6:].partition("-")
+                        start = int(a or 0)
+                        end = min(int(b), size - 1) if b else size - 1
+                    with open(fp, "rb") as fh:
+                        fh.seek(start)
+                        chunk = fh.read(end - start + 1) if start <= end else b""
+                    self.send_response(206 if rng.startswith("bytes=") else 200)
+                    self.send_header("Content-Type", "application/octet-stream")
+                    self.send_header("Content-Length", str(len(chunk)))
+                    if rng.startswith("bytes="):
+                        self.send_header("Content-Range", f"bytes {start}-{start + len(chunk) - 1}/{size}")
+                    self.end_headers()
+                    self.wfile.write(chunk)
+                    return
                 if method == "POST" and parts[2] == "heartbeat":
                     self._body()
+                    _db().execute("UPDATE boxes SET seen=?, running=? WHERE box=?",    # a working box is alive
+                                  (_now(), json.dumps([jid]), box))
                     _db().execute("UPDATE jobs SET lease_until=? WHERE id=? AND state='leased'",
                                   (_now() + LEASE_SECONDS, jid))
                     st = _db().execute("SELECT state FROM jobs WHERE id=?", (jid,)).fetchone()["state"]
@@ -376,6 +397,16 @@ def _prober():
                             (r["box"], round(PROBE_MB / max(dur - 0.8, 0.3), 2), round(PROBE_MB / max(up_s, 0.3), 2),
                              r["finished"]))
                 con.execute("UPDATE jobs SET note='bw' WHERE id=?", (r["id"],))
+                try:                                   # 2026-10-21: the 16 MB probe payload is garbage once measured
+                    (RESULTS / f"{r['id']}.zip").unlink()   # (298 zips = 5 GB sat in results/ for their 24 h)
+                except OSError:
+                    pass
+            for zp in RESULTS.glob("*.zip"):                              # our own result zips: 24 h, then gone
+                try:
+                    if time.time() - zp.stat().st_mtime > 24 * 3600:
+                        zp.unlink()
+                except OSError:
+                    pass
             con.execute("UPDATE jobs SET state='cancelled', finished=? WHERE kind='bw_probe' AND state='queued' "
                         "AND created<?", (_now(), _now() - 900))
             have = {r["box"]: r["at"] for r in con.execute("SELECT box, at FROM bw")}

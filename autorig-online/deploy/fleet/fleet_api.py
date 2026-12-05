@@ -88,19 +88,49 @@ LOW_DISK_SYSTEM_GB = 10.0
 # DEV-channel disk alerts (owner rule via the main session, 2026-10-10): any
 # AutoRig work drive of an in-fleet box under 10 GB. Re-armed above 15 GB,
 # repeated every 12 h while it stays low, escalated at once under 2 GB.
-ALERT_BELOW_GB = float(os.getenv("FLEET_ALERT_BELOW_GB", "10"))
-ALERT_REARM_GB = float(os.getenv("FLEET_ALERT_REARM_GB", "15"))
+# Owner 2026-11-29: «убери и оставь его только в критической ситуации на всех компах» - a box drive is
+# reported only under 3 GB, once a day while it stays there; no "снова" messages.
+ALERT_BELOW_GB = float(os.getenv("FLEET_ALERT_BELOW_GB", "3"))
+ALERT_REARM_GB = float(os.getenv("FLEET_ALERT_REARM_GB", "8"))
 ALERT_CRITICAL_GB = 2.0
-ALERT_REPEAT_SECONDS = 12 * 3600
+ALERT_REPEAT_SECONDS = 24 * 3600
 DEV_SEND = os.getenv("FLEET_DEV_SEND", "https://autorig.online/dev/api/send")
-DEV_AGENT = "Fleet · V3"
-DEV_PROJECT = "AutoRig V3"
+DEV_AGENT = "AutoRig · Fleet"
+DEV_PROJECT = "AutoRig Online"
 
 VPS_UNITS = [
     "autorig-storage", "autorig-storage-renderfin", "autorig-mt", "autorig-storage-telegram",
     "autorig-admin-bot", "autorig-devbot", "autorig-storage-tunnels",
     "autorig-storage-raptor-tunnel", "autorig-ai-node-tunnels", "autorig-fleet", "nginx",
+    "autorig-masks-tunnels", "autorig-masks-raptor-tunnel",
 ]
+
+# The vehicle mask service (deploy/vehicle/masks_service.py, GroundingDINO-tiny + SAM2.1-tiny on the box GPU), one
+# VPS-local URL per box through its tunnel (owner 2026-10-15: «нужно разнести это всё на флот, чтобы не один только 4090
+# участвовал в тестировании»). The client is mt/vehicle_v3.masks_detect (VEHICLE_MASKS_URLS).
+MASKS_SECONDS = 20.0
+MASKS_URLS: Dict[str, str] = {
+    "worker-4090": "http://127.0.0.1:19411",   # reverse tunnel, deploy/vehicle/masks-4090.ps1
+    "raptor": "http://127.0.0.1:19818",        # autorig-masks-raptor-tunnel.service
+    "f12": "http://127.0.0.1:19812",           # reverse tunnel, task «AutoRig F12 Masks Tunnel»
+    "f13": "http://127.0.0.1:19813",           # autorig-masks-tunnels.service
+    "f1": "http://127.0.0.1:19801",
+    "f2": "http://127.0.0.1:19802",
+    "f5": "http://127.0.0.1:19805",
+}
+# AutoRig Fast 3D (deploy/fast3d/fast3d_service.py: Hunyuan3D-2mini, models hunyuan_mini30 / hunyuan_mini_turbo), one
+# VPS-local URL per box through its tunnel (owner 2026-10-17: «делай мини-30»; «чтобы 3д модель появлялась через 5
+# секунд»; AGENTS.md «Fast 3D Generator On Every Box»). The client is mt/gen3d_queue (policy farm.mini_boxes, tier fast).
+FAST3D_SECONDS = 15.0
+FAST3D_URLS: Dict[str, str] = {
+    "worker-4090": "http://127.0.0.1:19832",   # reverse tunnel, deploy/fast3d/fast3d-4090.ps1
+    "raptor": "http://127.0.0.1:19828",        # autorig-masks-raptor-tunnel.service (conf line raptor-mini3d)
+}
+MASKS_NOT_SERVING: Dict[str, str] = {
+    "f7": "installed, task disabled 2026-10-15: the ai-node LLM holds the 1080 Ti (149 s per picture)",
+    "f15": "not installed: no shell (SSH 48588 times out, LAN port 22 closed)",
+    "f11": "not installed: GPU Code 43",
+}
 
 # The physical boxes. Names in the sources differ (renderfin "Raptor", the
 # registry "raptor"/"raptor-ai", LoRA sync "Raptor"); this table joins them.
@@ -505,6 +535,40 @@ class Collector:
             pass
         self._store("vps", entry)
 
+    # -- vehicle mask services (deploy/vehicle/masks_service.py) -------------
+    def _probe_masks(self, bid: str, url: str) -> None:
+        status, body, error, elapsed = _http_json(url + "/health", timeout=5.0)
+        entry: Dict[str, Any] = {"checked_at": _now(), "url": url, "http_status": status, "error": error,
+                                 "elapsed": round(elapsed, 3),
+                                 "ok": status == 200 and isinstance(body, dict) and body.get("ok", True) is not False}
+        previous = self._get("masks:" + bid)
+        if entry["ok"]:
+            entry["health"] = {k: body.get(k) for k in ("loaded", "device", "gpu", "box", "requests", "errors",
+                                                        "inflight", "last_seconds", "vram_mb", "idle_unload_s",
+                                                        "loads", "load_error")}
+            entry["last_ok_at"] = entry["checked_at"]
+        else:
+            entry["last_ok_at"] = previous.get("last_ok_at")
+            entry["health"] = previous.get("health") or {}
+        self._store("masks:" + bid, entry)
+
+    # -- Fast 3D services (deploy/fast3d/fast3d_service.py) ---------------------
+    def _probe_fast3d(self, bid: str, url: str) -> None:
+        status, body, error, elapsed = _http_json(url + "/health", timeout=5.0)
+        entry: Dict[str, Any] = {"checked_at": _now(), "url": url, "http_status": status, "error": error,
+                                 "elapsed": round(elapsed, 3),
+                                 "ok": status == 200 and isinstance(body, dict) and body.get("ok", True) is not False}
+        previous = self._get("fast3d:" + bid)
+        if entry["ok"]:
+            entry["health"] = {k: body.get(k) for k in ("models_array", "loaded", "resident", "busy", "jobs", "pictures",
+                                                        "errors", "loads", "seconds_median", "last", "vram_free_mb",
+                                                        "max_batch", "queue_depth", "dtype", "idle_unload_s")}
+            entry["last_ok_at"] = entry["checked_at"]
+        else:
+            entry["last_ok_at"] = previous.get("last_ok_at")
+            entry["health"] = previous.get("health") or {}
+        self._store("fast3d:" + bid, entry)
+
     # -- refresh loop ---------------------------------------------------------
     def refresh(self) -> None:
         futures = []
@@ -537,6 +601,12 @@ class Collector:
             futures.append(self.pool.submit(self._probe_mt))
         if self._is_due("vps", VPS_SECONDS):
             futures.append(self.pool.submit(self._probe_vps))
+        if self._is_due("masks", MASKS_SECONDS):
+            for bid, murl in MASKS_URLS.items():
+                futures.append(self.pool.submit(self._probe_masks, bid, murl))
+        if self._is_due("fast3d", FAST3D_SECONDS):
+            for bid, furl in FAST3D_URLS.items():
+                futures.append(self.pool.submit(self._probe_fast3d, bid, furl))
         for future in futures:
             try:
                 future.result(timeout=20)
@@ -609,7 +679,6 @@ class Collector:
                                       "critical_sent": bool(record.get("critical_sent") or free < ALERT_CRITICAL_GB)}
                         changed = True
                 elif record.get("active") and free > ALERT_REARM_GB:
-                    messages.append(f"Диск: {box['id']} {disk.get('drive')} снова {free:.0f} ГБ свободно")
                     state[key] = {"active": False, "recovered_at": now, "free_gb": free}
                     changed = True
         # VPS disk (owner 2026-10-12: the backend paused all new tasks for 10 h at free < reserve): warn at
@@ -623,19 +692,15 @@ class Collector:
             paused = bool(vps.get("new_tasks_paused_bool"))
             near = vfree < reserve + 20
             if paused and not rec.get("paused"):
+                changed = True
+            if paused and not rec.get("paused") and now - float(rec.get("pause_alerted_at") or 0) > 6 * 3600:
+                rec["pause_alerted_at"] = now
                 messages.append(f"VPS: НОВЫЕ ЗАДАЧИ НА ПАУЗЕ, диск {vfree:.1f} ГБ свободно (резерв {reserve:.0f} ГБ) "
                                 "https://autorig.online/api/fleet")
                 changed = True
             elif not paused and rec.get("paused"):
-                messages.append(f"VPS: пауза новых задач снята, диск {vfree:.1f} ГБ свободно")
                 changed = True
-            if near and (not rec.get("near") or now - float(rec.get("alerted_at") or 0) > 3 * 3600) and not paused:
-                messages.append(f"VPS: диск {vfree:.1f} ГБ свободно, до паузы новых задач {max(vfree - reserve, 0):.0f} ГБ "
-                                f"(резерв {reserve:.0f} ГБ) https://autorig.online/api/fleet")
-                rec["alerted_at"] = now
-                changed = True
-            elif not near and rec.get("near"):
-                messages.append(f"VPS: диск снова {vfree:.0f} ГБ свободно")
+            if near != bool(rec.get("near")):
                 changed = True
             rec.update(near=near, paused=paused, free_gb=vfree)
             state["vps:disk"] = rec
@@ -771,6 +836,11 @@ def _slim_status(j: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ----------------------------------------------------------------- compose
+
+QA_EXTERNAL_STATUS = os.environ.get("FLEET_QA_EXTERNAL_STATUS",
+                                    "/srv/autorig/data/motion_transfer/qa_external/status.json")
+QA_EXTERNAL_BOX = os.environ.get("FLEET_QA_EXTERNAL_BOX", "worker-4090")
+
 
 def _age(ts: Optional[float]) -> Optional[int]:
     if not ts:
@@ -1378,7 +1448,83 @@ def compose(col: Collector) -> Dict[str, Any]:
                 "up_mbps_float": (fr.get("bw") or {}).get("up_mbps"),
                 "bandwidth_age_seconds_int": (fr.get("bw") or {}).get("age_seconds"),
                 "state": ("working" if fr.get("running") else ("yielding" if fr.get("busy") else "waiting"))
-                if (fr.get("seen_age_seconds") or 9999) < 120 else "offline"}
+                if (fr.get("seen_age_seconds") if fr.get("seen_age_seconds") is not None else 9999) < 120
+                else "offline"}
+    # the vehicle mask service on the box (deploy/vehicle/masks_service.py, health through the VPS-side tunnel URL)
+    for b in boxes_out:
+        if b["id"] in MASKS_URLS:
+            m = col._get("masks:" + b["id"])
+            h = m.get("health") or {}
+            b.setdefault("services_object", {})["masks"] = {
+                "url_string": MASKS_URLS[b["id"]], "ok_bool": bool(m.get("ok")), "loaded_bool": bool(h.get("loaded")),
+                "gpu_string": h.get("gpu") or "", "last_seconds_float": h.get("last_seconds"),
+                "vram_mb_int": h.get("vram_mb"), "inflight_int": h.get("inflight"), "requests_int": h.get("requests"),
+                "errors_int": h.get("errors"), "idle_unload_s_float": h.get("idle_unload_s"),
+                "load_error_string": h.get("load_error") or "", "error_string": m.get("error") or "",
+                "checked_age_seconds_int": _age(m.get("checked_at")), "last_ok_age_seconds_int": _age(m.get("last_ok_at")),
+                "state_string": ("down" if not m.get("ok") else ("loaded" if h.get("loaded") else "idle (frees the GPU, loads on the next call)")),
+            }
+        elif b["id"] in MASKS_NOT_SERVING:
+            b.setdefault("services_object", {})["masks"] = {"ok_bool": False, "state_string": "off",
+                                                            "note_string": MASKS_NOT_SERVING[b["id"]]}
+    # the Fast 3D service on the box (deploy/fast3d): services_object.fast3d, and its models in hunyuan.models_array
+    for b in boxes_out:
+        if b["id"] not in FAST3D_URLS:
+            continue
+        m = col._get("fast3d:" + b["id"])
+        h = m.get("health") or {}
+        last = h.get("last") if isinstance(h.get("last"), dict) else {}
+        fobj = {
+            "url_string": FAST3D_URLS[b["id"]], "ok_bool": bool(m.get("ok")),
+            "models_array": h.get("models_array") or [], "loaded_string": h.get("loaded") or "",
+            "resident_array": h.get("resident") or [], "busy_bool": bool(h.get("busy")),
+            "queue_depth_int": h.get("queue_depth"), "jobs_int": h.get("jobs"), "pictures_int": h.get("pictures"),
+            "errors_int": h.get("errors"), "seconds_median_object": h.get("seconds_median") or {},
+            "last_seconds_float": last.get("seconds_per_picture") or last.get("seconds"),
+            "last_model_string": last.get("model") or "", "last_at_string": last.get("at") or "",
+            "vram_free_mb_int": h.get("vram_free_mb"), "max_batch_int": h.get("max_batch"), "dtype_string": h.get("dtype") or "",
+            "error_string": m.get("error") or "", "checked_age_seconds_int": _age(m.get("checked_at")),
+            "last_ok_age_seconds_int": _age(m.get("last_ok_at")),
+            "state_string": ("down" if not m.get("ok") else ("busy" if h.get("busy") else
+                             ("loaded" if h.get("loaded") else "idle (loads on the next job)"))),
+        }
+        sv = b.setdefault("services_object", {})
+        sv["fast3d"] = fobj
+        hy = sv.get("hunyuan")
+        models = (["hunyuan21"] if isinstance(hy, dict) and hy.get("reachable") else []) + \
+            (list(fobj["models_array"]) if fobj["ok_bool"] else [])
+        if isinstance(hy, dict):
+            hy["models_array"] = models
+            hy["fast"] = {"ok_bool": fobj["ok_bool"], "state_string": fobj["state_string"],
+                          "seconds_median_object": fobj["seconds_median_object"]}
+        elif models:
+            sv["hunyuan"] = {"models_array": models, "fast": {"ok_bool": fobj["ok_bool"],
+                                                              "state_string": fobj["state_string"],
+                                                              "seconds_median_object": fobj["seconds_median_object"]}}
+    for b in boxes_out:                                    # every other box with a Hunyuan 2.1 route lists its model too
+        hy = (b.get("services_object") or {}).get("hunyuan")
+        if isinstance(hy, dict) and "models_array" not in hy:
+            hy["models_array"] = ["hunyuan21"] if hy.get("reachable") else []
+    # the foreign-engine check (Rig contract V3.1 section 4; MT repo tools/qa_external, the user task «AutoRig External
+    # QA» on worker-4090 every 10 min): mt/qa_external.py keeps status.json (last install, the pending count of the
+    # last GET /api/mt/qa-external/pending); the box agent lists the task in its scheduled_tasks
+    qs = _read_json(QA_EXTERNAL_STATUS, {}) or {}
+    for b in boxes_out:
+        if b["id"] != QA_EXTERNAL_BOX:
+            continue
+        last = qs.get("last") if isinstance(qs.get("last"), dict) else {}
+        tasks = ((b.get("services_object") or {}).get("fleet_agent") or {}).get("scheduled_tasks") or []
+        task = next((t for t in tasks if str(t).startswith("AutoRig External QA")), "")
+        b.setdefault("services_object", {})["qa_external"] = {
+            "task_string": task, "pending_count_int": qs.get("pending_count"),
+            "pending_checked_age_seconds_int": _age(qs.get("pending_checked_at")),
+            "pending_days_float": qs.get("pending_days"),
+            "last_run_string": last.get("run") or "", "last_at_string": last.get("at") or "",
+            "last_by_string": last.get("by") or "", "last_pass_bool": last.get("pass"),
+            "installed_total_int": qs.get("installed_total"),
+            "state_string": ("no task" if not task else "idle" if not qs.get("pending_count") else
+                             f"{qs.get('pending_count')} pending"),
+        }
     # the farm runner file each box runs (box agent: sha256-checked self-update between jobs, 2026-10-13)
     latest_runner = _runner_sha()
     for b in boxes_out:
@@ -1389,7 +1535,8 @@ def compose(col: Collector) -> Dict[str, Any]:
                       latest_sha256_string=latest_runner, path_string=ar.get("path", ""),
                       matches_latest_bool=bool(latest_runner and ar.get("sha256") == latest_runner),
                       update_pending_bool=bool(ar.get("pending")), update_action_string=ar.get("action", ""),
-                      update_error_string=ar.get("error", ""), runner_log_tail_string=ar.get("log_tail", ""))
+                      update_error_string=ar.get("error", ""), runner_log_tail_string=ar.get("log_tail", ""),
+                      work_dirs_mb_object=ar.get("dirs_mb") or {}, runner_drive_free_gb_float=ar.get("free_gb"))
     # viewer_saver.exe on the box (2026-10-12): the version it runs, from gallery-poster/viewer_saver_box.py --collect
     try:
         saver = json.loads(open("/srv/autorig/data/viewer-saver/boxes.json", encoding="utf-8").read())
@@ -1440,6 +1587,8 @@ def compose(col: Collector) -> Dict[str, Any]:
         "v3_target_note": str(target.get("note") or "")[:300],
         "low_disk_array": sorted({b["id"] for b in in_fleet
                                   for w in b["blockers_array"] + b["warnings_array"] if w.startswith("disk ")}),
+        "masks_ready_array": [b["id"] for b in in_fleet if ((b.get("services_object") or {}).get("masks") or {}).get("ok_bool")],
+        "fast3d_ready_array": [b["id"] for b in in_fleet if ((b.get("services_object") or {}).get("fast3d") or {}).get("ok_bool")],
     }
     def worker_box(worker_api: Any) -> str:
         match = re.search(r"converter-(f\d+)\.", str(worker_api or ""))
@@ -1520,7 +1669,9 @@ def render_text(snapshot: Dict[str, Any]) -> str:
                  f"(dispatch on: {','.join(s.get('autorig_dispatch_enabled_array') or []) or '-'})  "
                  f"hunyuan: {','.join(s.get('hunyuan_ready_array') or []) or '-'}  "
                  f"ai: {','.join(s.get('ai_ready_array') or []) or '-'}  "
-                 f"V3 ready: {','.join(s.get('v3_ready_array') or []) or '-'}")
+                 f"V3 ready: {','.join(s.get('v3_ready_array') or []) or '-'}"
+                 f"  masks: {','.join(s.get('masks_ready_array') or []) or '-'}"
+                 f"  fast3d: {','.join(s.get('fast3d_ready_array') or []) or '-'}")
     lines.append("")
     for box in snapshot.get("boxes_array") or []:
         gpu = box.get("gpu_object") or {}
@@ -1539,6 +1690,18 @@ def render_text(snapshot: Dict[str, Any]) -> str:
             disks += f"  farmjobs={fr.get('state')}" + (f"({fr.get('yielding_to')})" if fr.get("yielding_to") else "")
         if box.get("viewer_saver_object"):
             disks += f"  saver={box['viewer_saver_object'].get('current_string') or '-'}"
+        mk = (box.get("services_object") or {}).get("masks")
+        if mk:
+            if mk.get("url_string"):
+                disks += ("  masks=" + ("down" if not mk.get("ok_bool") else ("loaded" if mk.get("loaded_bool") else "idle"))
+                          + (f"(last {mk.get('last_seconds_float')}s)" if mk.get("last_seconds_float") else ""))
+            else:
+                disks += "  masks=off"
+        f3 = (box.get("services_object") or {}).get("fast3d")
+        if f3:
+            disks += ("  fast3d=" + ("down" if not f3.get("ok_bool") else ("busy" if f3.get("busy_bool") else
+                                                                            ("loaded" if f3.get("loaded_string") else "idle")))
+                      + (f"(last {f3.get('last_seconds_float')}s)" if f3.get("last_seconds_float") else ""))
         busy = "; ".join(
             f"{b.get('service')}:{b.get('what')}" + (f"[{b.get('stage')}]" if b.get("stage") else "")
             for b in box.get("busy_with_array") or [])
@@ -1647,8 +1810,13 @@ def _clean_report(bid: str, body: Dict[str, Any]) -> Dict[str, Any]:
     farm_runner = {k: str(fr_in.get(k) or "")[:260] for k in ("path", "sha256", "version", "found_via", "action", "error",
                                                               "task_state", "log_tail")}
     farm_runner["pending"] = bool(fr_in.get("pending"))
+    dm = fr_in.get("dirs_mb") if isinstance(fr_in.get("dirs_mb"), dict) else {}
+    farm_runner["dirs_mb"] = {str(k)[:20]: num(v) for k, v in list(dm.items())[:6] if isinstance(v, (int, float))}
+    farm_runner["free_gb"] = num(fr_in.get("free_gb"))
+    dv_in = body.get("directive") if isinstance(body.get("directive"), dict) else {}
+    directive = {k: str(dv_in.get(k) or "")[:200] for k in ("id", "action", "result")} if dv_in else {}
     return {
-        "box": bid, "received_at": _now(), "farm_runner": farm_runner,
+        "box": bid, "received_at": _now(), "farm_runner": farm_runner, "directive": directive,
         "agent_version": str(body.get("agent_version") or "")[:40],
         "host": str(body.get("host") or "")[:60],
         "boot_utc": str(body.get("boot_utc") or "")[:40],
@@ -1717,6 +1885,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200 if snapshot and age is not None and age < 30 else 503,
                               {"success_bool": bool(snapshot), "snapshot_age_seconds": age,
                                "build_error": COLLECTOR.last_build_error[-300:]})
+        if path.startswith("/api/fleet/directives/"):
+            box = path.rsplit("/", 1)[-1]
+            if not re.fullmatch(r"[a-z0-9-]{1,24}", box):
+                return self._json(404, {"success_bool": False, "error_string": "not_found"})
+            doc = _read_json(os.path.join(STATE_DIR, "directives", f"{box}.json"), {"directives": []})
+            return self._json(200, doc if isinstance(doc, dict) else {"directives": []})
         if path in ("/api/fleet/farm_runner.py", "/api/fleet/farm_runner.py.sha256"):
             data = _runner_bytes()
             if not data:

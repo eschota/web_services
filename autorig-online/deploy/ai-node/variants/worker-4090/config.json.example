@@ -1,0 +1,43 @@
+{
+    "_comment":  "worker-4090-ai (2026-10-07, owner: 4090 and F12 must render clips and also serve LLM jobs when the other nodes are busy). Pinned to qwen35-9b-uncensored (the backend serves every request with it, AI_MODEL_SINGLE); weights copied from f11 over SSH (our own files, nothing downloaded). Yields the GPU to the farm ComfyUI (8988) and to the 3D adapter (18777); asks an idle ComfyUI to free its cache when the VRAM is short (free_comfy_when_idle). Runs only while the farm worker runs (ensure.ps1). Keys: README.md. 2026-10-11: yields to the film director\u0027s 27B on this card while its gpu.lease is fresh (gpu_lease_yield_files).",
+    "node_name":  "worker-4090-ai",
+    "listen_host":  "127.0.0.1",
+    "listen_port":  5480,
+    "token_file":  "token.txt",
+    "model_id":  "qwen35-9b-uncensored",
+    "weights":  "C:\\llm\\qwen\\qwen35-9b-uncensored-Q4_K_M.gguf",
+    "mmproj":  "C:\\llm\\qwen\\qwen35-9b-uncensored-mmproj-BF16.gguf",
+    "context_tokens":  8192,
+    "max_output_tokens":  4096,
+    "reasoning":  "off",
+    "vram_need_mb":  8800,
+    "vram_margin_mb":  1536,
+    "llama_server":  "C:\\llm\\bonsai\\bin\\llama-server.exe",
+    "llama_port":  8092,
+    "ngl":  99,
+    "extra_llama_args":  [
+                             "--presence-penalty",
+                             "1.5",
+                             "--top-k",
+                             "20",
+                             "--top-p",
+                             "0.8"
+                         ],
+    "llama_log_file":  "llama-server.log",
+    "comfy_url":  "http://127.0.0.1:8988",
+    "comfy_poll_seconds":  3,
+    "comfy_wait_seconds":  300,
+    "converter_status_url":  "http://127.0.0.1:18777/api-converter-glb/server-status",
+    "converter_token_file":  "C:\\AI\\HY3D2\\fleet-adapter\\token.txt",
+    "free_comfy_when_idle":  true,
+    "keepalive_seconds":  120,
+    "max_tasks":  4,
+    "log_file":  "ai-node.log",
+    "gpu_lease_yield_files":  [
+                                  "C:\\ProgramData\\AutoRig\\ai-director\\gpu.lease"
+                              ],
+    "owner_games":  [
+
+                    ],
+    "owner_games_file":  ""
+}
