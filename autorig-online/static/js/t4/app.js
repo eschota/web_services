@@ -1253,7 +1253,8 @@ function paywall(access, plan) {
 // one a click opens this panel with the explanation and the plan. PATCH / DELETE /api/my/tasks/<id>, POST …/restore.
 function ownerOf() {
   const a = (manifest && manifest.access) || {};
-  return { owner: !!(a.owner || a.admin), paid: !!(a.subscription_active || a.admin), signedIn: !!a.signed_in };
+  // access.owner = may change the task (everyone in a public task, 2026-12-08); task_owner = its real owner
+  return { owner: !!((a.task_owner !== undefined ? a.task_owner : a.owner) || a.admin), paid: !!(a.subscription_active || a.admin), signedIn: !!a.signed_in };
 }
 function syncOwner() {
   const lock = $('t4-private'), del = $('t4-delete');

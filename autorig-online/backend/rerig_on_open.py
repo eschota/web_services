@@ -182,7 +182,8 @@ def request_button(task: Any, request: Any, *, user_email: Optional[str], is_adm
         return out
     owner_type = str(getattr(task, "owner_type", "") or "").lower()
     owner_id = str(getattr(task, "owner_id", "") or "").lower()
-    if not (is_admin or owner_type == "anon" or (user_email and owner_id == str(user_email).lower())):
+    public_task = getattr(task, "is_public", True) is not False       # owner 2026-12-08: a public task is open to all
+    if not (is_admin or public_task or owner_type == "anon" or (user_email and owner_id == str(user_email).lower())):
         out["button"] = {"state": "forbidden"}
         return out
     run = out.get("run")

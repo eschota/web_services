@@ -114,8 +114,12 @@ def download_access(task: Any, user: Any, request: Request, *, is_admin_email: C
         owner = bool((email and upload_dedup.shared_with(str(task.id), "user", email))
                      or (anon_id and upload_dedup.shared_with(str(task.id), "anon", anon_id)))
     subscribed = bool(user is not None and not view_free and user_has_active_subscription(user))
+    # Public task = everyone may change it (owner 2026-12-08): `owner` in the document is what the Motion Transfer
+    # services read as «may edit». The download decision below still asks for the real owner (`owner`).
+    public_task = getattr(task, "is_public", True) is not False
     doc = {"signed_in": user is not None, "admin": admin and not view_free, "view_as_free": view_free,
-           "can_view_as": admin, "owner": owner or view_free, "subscription_active": subscribed,
+           "can_view_as": admin, "owner": owner or view_free or public_task, "task_owner": owner or view_free,
+           "subscription_active": subscribed,
            "task_unlocked": bool(unlocked), "credits": int(credits or 0), "unlock_cost": UNLOCK_CREDITS,
            "can_unlock": False}
     if admin and not view_free:
@@ -717,7 +721,7 @@ def build_task_downloads_v3_router(*, get_db: Callable[..., Any], get_current_us
             "available": src is not None,
             "reason": None if src is not None else ("not_ready" if is_v3 else "legacy"),
             "legacy_url": None if is_v3 else f"/task?id={task_id}&classic=1",
-            "access": {k: access.get(k) for k in ("allowed", "status", "reason", "signed_in", "owner", "admin",
+            "access": {k: access.get(k) for k in ("allowed", "status", "reason", "signed_in", "owner", "task_owner", "admin",
                                                   "subscription_active", "view_as_free", "can_view_as",
                                                   "task_unlocked", "credits", "unlock_cost", "can_unlock")},
             "plan": plan_info(task_id),
