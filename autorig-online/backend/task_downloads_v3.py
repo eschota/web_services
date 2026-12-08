@@ -108,6 +108,11 @@ def download_access(task: Any, user: Any, request: Request, *, is_admin_email: C
     view_free = bool(admin and (request.cookies.get(VIEW_AS_COOKIE) == "free" or query.get("as") == "free"))
     owner = bool((user is not None and task.owner_type == "user" and task.owner_id == email)
                  or (task.owner_type == "anon" and anon_id and task.owner_id == anon_id))
+    if not owner:                 # the same file uploaded again opens this task (upload_dedup, owner 2026-12-08)
+        import upload_dedup
+
+        owner = bool((email and upload_dedup.shared_with(str(task.id), "user", email))
+                     or (anon_id and upload_dedup.shared_with(str(task.id), "anon", anon_id)))
     subscribed = bool(user is not None and not view_free and user_has_active_subscription(user))
     doc = {"signed_in": user is not None, "admin": admin and not view_free, "view_as_free": view_free,
            "can_view_as": admin, "owner": owner or view_free, "subscription_active": subscribed,
