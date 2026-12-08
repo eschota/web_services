@@ -1817,7 +1817,15 @@ def _can_download_task(*, task: Task, user: Optional[User], request: Request) ->
     if user and task.owner_type == "user" and task.owner_id == user.email:
         return True
     anon_id = _effective_anon_id(request)
-    return bool(task.owner_type == "anon" and anon_id and task.owner_id == anon_id)
+    if task.owner_type == "anon" and anon_id and task.owner_id == anon_id:
+        return True
+    # The same file uploaded again by someone else opens this task (upload_dedup): they hold the source, so the
+    # files are theirs to download too. Changing the task stays with its owner (_is_task_owner_or_admin).
+    import upload_dedup
+
+    if user and upload_dedup.shared_with(task.id, "user", user.email):
+        return True
+    return bool(anon_id and upload_dedup.shared_with(task.id, "anon", anon_id))
 
 
 def _require_task_download_access(*, task: Task, user: Optional[User], request: Request) -> None:
@@ -4717,8 +4725,8 @@ async def api_create_task(
                 pass
             raise
         
-        # The same file again (owner 2026-12-08): every upload is hashed; the same bytes from the same person
-        # for the same kind of task open the task that already exists instead of a new one. Administrators are
+        # The same file again (owner 2026-12-08): every upload is hashed; the same bytes for the same kind of
+        # task open the task that already exists (the person's own, else anyone's public one). Administrators are
         # not redirected (pipeline tests re-upload the same litmus models).
         import upload_dedup
 
@@ -4730,7 +4738,7 @@ async def api_create_task(
             if same is not None:
                 shutil.rmtree(upload_dir, ignore_errors=True)
                 print(f"[Upload dedup] {upload_sha256[:12]} ({uploaded_bytes} bytes) is task {same.id} "
-                      f"({same.status}) of the same owner: no new task")
+                      f"({same.status}, {'own' if same.owner_id == owner_id and same.owner_type == owner_type else 'of another person'}): no new task")
                 return TaskCreateResponse(task_id=same.id, status=same.status, message=None)
 
         # Generate public URL (URL-encode filename for special chars, spaces, cyrillic)
