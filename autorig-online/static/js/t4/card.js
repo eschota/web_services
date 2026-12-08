@@ -264,7 +264,7 @@ function tunePanel() {
   return box;
 }
 window.__t4card = { taskId, RU, api, get card() { return state.card; }, get layerOn() { return state.layerOn; }, get faceShown() { return !!state.faceShown; } };   // for js/t4/rigedit.js (the bone edit mode)
-import('./rigedit.js?v=20261205a').catch((e) => console.warn('t4 rigedit', e));
+import('./rigedit.js?v=20261208a').catch((e) => console.warn('t4 rigedit', e));
 import('./faceon.js?v=20261203b').catch((e) => console.warn('t4 faceon', e));
 const sim = { on: true, ready: false, layers: [], last: 0, wrapped: false, run: null };
 function simParam(kind, name, fallback) {
@@ -1034,7 +1034,7 @@ async function pump() {
 // honestly at once, so the agent never waits 8 s for nothing and never claims a change that did not happen.
 const CH_VIEW = { full: null, '0': null, none: null, albedo: 'alb', '1': 'alb', normals: 'nrm', normal: 'nrm', metallic: 'met',
   roughness: 'rgh', emission: 'emi', emissive: 'emi', ao: 'ao' };
-const NOT_HERE = "the task page's viewer has no such control (weather, time of day, stage scenes, post effects, material edits and rig editing are not on this page); say so plainly, do not claim it changed";
+const NOT_HERE = "the task page's viewer has no such control (weather, time of day, stage scenes, post effects and material edits are not on this page; the bone editor is: BeginRigEdit opens it, RigEditState reports it, RerigMyBones runs its re-rig); say so plainly, do not claim it changed";
 const bootAt = Date.now() / 1000;
 function viewNow() {
   const v = window.__t4viewer;
@@ -1045,8 +1045,10 @@ function viewNow() {
   return { loaded: true, page: 'task', clip: on ? on.dataset.clip : null, paused: !!(v.internals && v.internals.paused),
     clips: (v.clips || []).map((c) => c.name).slice(0, 30), bones: !!(bonesB && bonesB.classList.contains('on')),
     wire: !!v.wire, mode: modeB ? modeB.dataset.mode : 'pbr', channel: v.channelView || 'full', layer: state.layerOn || null,
-    look: v.look, tpose: !!v.rest };
+    look: v.look, tpose: !!v.rest, rig_edit: rigEditNow() };
 }
+// the bone editor (js/t4/rigedit.js): what is edited on this page now - the agent reads it with every ack
+function rigEditNow() { try { return window.__t4rigedit ? window.__t4rigedit.state() : null; } catch (e) { return null; } }
 const norm = (x) => String(x || '').toLowerCase().replace(/[\s_.-]+/g, ' ').trim();
 async function applyAction(a) {
   const v = window.__t4viewer;
@@ -1104,6 +1106,20 @@ async function applyAction(a) {
       if (Number.isFinite(+val.lens) && cam.isPerspectiveCamera) { cam.fov = 2 * Math.atan(12 / Math.max(10, Math.min(300, +val.lens))) / d2r; cam.updateProjectionMatrix(); }
       cam.lookAt(tg); I.controls.update(); I.redraw();
       return { ok: true };
+    }
+    case 'BeginRigEdit': {                                    // the agent opens the bone editor: the stick-figure button's own action
+      const E = window.__t4rigedit;
+      if (!E) return { ok: false, why: 'the bone editor is not loaded on this page yet' };
+      return await E.open();
+    }
+    case 'RigEditState':                                      // nothing changes: the ack carries rig_edit (viewNow)
+      return window.__t4rigedit ? { ok: true } : { ok: false, why: 'the bone editor is not loaded on this page yet' };
+    case 'RerigMyBones': {                                    // the same code as the «ReRig with my bones» button
+      const E = window.__t4rigedit;
+      if (!E) return { ok: false, why: 'the bone editor is not loaded on this page yet' };
+      const r = await E.rerig();
+      if (!r || !r.ok) return { ok: false, why: (r && r.why) || 'the re-rig did not start' };
+      return { ok: true, why: `started with ${r.count} moved joint${r.count === 1 ? '' : 's'}: ${r.bones.slice(0, 14).join(', ')}${r.bones.length > 14 ? ', …' : ''}; the weights are being rebuilt, the page reloads the model when they are ready` };
     }
     default:
       return { ok: false, why: NOT_HERE };

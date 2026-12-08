@@ -269,14 +269,16 @@ async function modelFrame() {                                 // world (viewer) 
   st.toModel = best && be / Math.max(probe.length, 1) < 0.02 * H ? best : null;
   return st.toModel;
 }
-async function rerig() {
+async function rerig(posted) {                                // posted: the agent's bridge hears how the POST went; the button passes its click event
+  const tell = (x) => { if (typeof posted === 'function') { try { posted(x); } catch (e) { /* the bridge's own problem */ } } };
   const M = await modelFrame(), T = V().internals.THREE, bs = bones();
-  if (!M) { say(T_('Could not match the viewer to the rig frame.', 'Не удалось сопоставить вьювер с системой координат рига.')); return; }
+  if (!M) { say(T_('Could not match the viewer to the rig frame.', 'Не удалось сопоставить вьювер с системой координат рига.')); tell({ ok: false, why: 'the page could not match the viewer to the rig frame; nothing was sent' }); return; }
   const moves = {};
   for (const n of st.moved.keys()) { const b = bs.get(n); if (b) moves[n] = new T.Vector3().setFromMatrixPosition(b.matrixWorld).applyMatrix4(M).toArray().map((v) => Math.round(v * 1e5) / 1e5); }
   st.busy = true; say(T_('Rebuilding the rig with your joints…', 'Пересобираю риг с вашими суставами…')); syncPanel();
   const r = await C().api(`/api/mt/task-card/${C().taskId}/joints`, { method: 'POST', body: JSON.stringify({ moves }) });
-  if (!r.ok) { st.busy = false; say(`${T_('ReRig failed', 'Ре-риг не удался')}: ${(r.body && r.body.detail) || r.status}`); syncPanel(); return; }
+  if (!r.ok) { st.busy = false; say(`${T_('ReRig failed', 'Ре-риг не удался')}: ${(r.body && r.body.detail) || r.status}`); syncPanel(); tell({ ok: false, why: `the server refused the re-rig (${r.status}): ${String((r.body && r.body.detail) || '').slice(0, 160)}` }); return; }
+  tell({ ok: true, bones: Object.keys(moves), count: Object.keys(moves).length, state: (r.body || {}).state || '' });
   // owner 2026-12-05: «должен произойти полноценный рескиннинг с вручную выбранными позициями костей» - the joints are
   // moved at once, the weights are rebuilt on the server (about half a minute); the page waits and says so
   let doc = r.body || {}; const t0 = Date.now();
@@ -529,6 +531,42 @@ function exit(leaveRest) {
   if (bb && st.bonesWas === false && bb.classList.contains('on')) bb.click();
   if (leaveRest && V().rest) { const tp = document.getElementById('t4-tpose'); if (tp) { st.silent = true; tp.click(); st.silent = false; } }
 }
+// ---------------------------------------------------------------- the session agent's bridge (2026-12-08)
+// card.js applies the agent's viewer actions with these three; each is the page's own control, nothing else:
+//   open()  - the stick-figure (T-pose) button, then «Bone positions»   (action BeginRigEdit)
+//   state() - what is edited on the page now; every acknowledgement carries it as rig_edit   (RigEditState)
+//   rerig() - the «ReRig with my bones» button's own function; resolves when the server answered the POST (RerigMyBones)
+const HOW = 'a ring sits on every joint; the user drags a ring to where the joint belongs, then «ReRig with my bones» appears in the bar next to «Moved: N» (or the user asks the agent to re-rig)';
+function agentState() {
+  const names = [...st.moved.keys()];
+  let corr = null;
+  try { corr = 0; for (const o of st.off.values()) if (o && o.off && Math.abs(o.off.w) < 0.99999) corr++; } catch (e) { corr = null; }
+  return { open: !!st.on, mode: st.on ? st.mode : null, moved_count: names.length, moved: names.slice(0, 40), retarget_corrections: corr, busy: !!st.busy };
+}
+function agentOpen() {
+  const v = V(), tp = document.getElementById('t4-tpose');
+  if (!v || !v.hasModel || !tp) return Promise.resolve({ ok: false, why: 'this model has no rig with clips on the page yet: there is no bone editor to open' });
+  if (st.busy) return Promise.resolve({ ok: false, why: 'a re-rig with the moved joints is running on this page; the editor opens again when the model has reloaded' });
+  if (st.on && st.mode === 'joints' && v.rest) return Promise.resolve({ ok: true, why: `the bone editor was already open in «Bone positions»: ${HOW}` });
+  if (!v.rest) tp.click();                                    // the button's own click: rest pose on, the editor enters
+  return new Promise((done) => setTimeout(() => {
+    try { if (!st.on) enter(); if (st.on) setMode('joints'); } catch (e) { console.warn('t4 rigedit open', e); }
+    done(st.on && st.mode === 'joints' ? { ok: true, why: `the bone editor is open in «Bone positions»: ${HOW}` }
+      : { ok: false, why: 'the bone editor did not open on this page' });
+  }, 80));
+}
+function agentRerig() {
+  if (st.busy) return Promise.resolve({ ok: false, why: 'a re-rig with the moved joints is already running on this page' });
+  if (!st.on) return Promise.resolve({ ok: false, why: 'the bone editor is closed: nothing is moved. Open it (BeginRigEdit), the user drags a ring on a joint, then asks again or presses «ReRig with my bones»' });
+  if (st.mode !== 'joints') return Promise.resolve({ ok: false, why: 'the editor is in «Animation retarget»: those corrections save by themselves and change the clips, not the rig; joints are moved in «Bone positions»' });
+  if (!st.moved.size) return Promise.resolve({ ok: false, why: 'no joint is moved in the editor: the user drags a ring on a joint in «Bone positions» first' });
+  return new Promise((done) => {
+    let fin = false;
+    const t = setTimeout(() => { if (!fin) { fin = true; done({ ok: false, why: 'the server did not answer the re-rig request within 25 s; it may still be running' }); } }, 25000);
+    rerig((x) => { if (fin) return; fin = true; clearTimeout(t); done(x); });
+  });
+}
+window.__t4rigedit = { state: agentState, open: agentOpen, rerig: agentRerig };
 function init() {
   document.head.append(el('style', null, CSS));
   const tick = setInterval(() => {
