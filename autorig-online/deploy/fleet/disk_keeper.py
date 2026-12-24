@@ -180,8 +180,8 @@ def pressure(state):
 
 def alert(state):
     left = free_gb()
-    # Owner 2026-11-29: only the critical case reaches DEV - under 15 GB (new tasks pause at 10), twice a day.
-    if left >= 15.0 or time.time() - state.get("alerted_at", 0) < 12 * 3600 or DRY:
+    # Owner 2026-12-08: DEV alert under 30 GB (was 15 since 2026-11-29; media-edit refuses under 5, new tasks pause at 10), twice a day.
+    if left >= 30.0 or time.time() - state.get("alerted_at", 0) < 12 * 3600 or DRY:
         return
     try:
         body = urllib.parse.urlencode({"agent": "Disk keeper", "project": "VPS", "kind": "text", "caption":

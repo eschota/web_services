@@ -6017,6 +6017,18 @@ async def api_gumroad_ping(
                         select(User).where(func.lower(User.email) == email.lower())
                     )
                     user = user_result.scalar_one_or_none()
+                    if user is None and subscription_id:
+                        # Renewals carry no url_params[userid]: find the member
+                        # by the membership id stored at the first sale.
+                        user_result = await db.execute(
+                            select(User).where(User.autorig_subscription_id == subscription_id)
+                        )
+                        user = user_result.scalars().first()
+                    if user is None and checkout_email != "unknown":
+                        user_result = await db.execute(
+                            select(User).where(func.lower(User.gumroad_email) == checkout_email.lower())
+                        )
+                        user = user_result.scalars().first()
                     if user:
                         await apply_pending_gumroad_credits(db, user)
                         if checkout_email != "unknown":

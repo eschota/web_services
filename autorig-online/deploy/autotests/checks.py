@@ -1277,6 +1277,108 @@ def mt_rig_first(ctx, input_name, words="", forward_axis="", v3_bound=False, bod
             **quad_leg_frame(run, rig), **multileg_legs(run, rig), **vehicle_rig(run, rig)}   # Quad legs · V3 (2026-10-14); Multileg · V3; Vehicles V3 (2026-10-18)
 
 
+def elephant_rig(ctx, clips_walk=("Walk", "Run"), contact_pct_H=2.0, head_end_max_pct_L=25.0):
+    """Elephant V3 (owner 2026-11-24 «Add elephant to AutoRig», design RealAnimalsFauna/design/autorig-elephant): the
+    elephant variant on this case's rig_first run. forward_axis; quad_head_end (Hips -> Head along the front > 0 and
+    the Head within 15 % of the body length of the end that holds the trunk tip Nose_End); trunk_bones; ear_bones (the
+    4 deforming ear bones) and the ears' left / right root mismatch after mirroring (% H); region_leg_weight (trunk,
+    ear and tusk vertices with any leg weight, from rig.json elephant.weights); the clip names; gait_feet_down_min
+    (Walk / Run: the fewest feet within contact_pct_H of the ground in any frame); loop_seam_deg (the largest first /
+    last frame difference of any Trunk* / *Ear* curve); elephant (rig.json carries the elephant record)."""
+    import re as _re
+    run = ctx["run"]
+    rig = json.loads((run / "rig" / "rig.json").read_text())
+    names = [b["name"] for b in rig.get("bones") or []]
+    heads = {b["name"]: np.asarray(b["head"], float) for b in rig.get("bones") or [] if b.get("head") is not None}
+    fa = str(rig.get("forward_axis") or "+z")
+    ax = {"+z": np.array([0, 0, 1.0]), "-z": np.array([0, 0, -1.0]), "+x": np.array([1.0, 0, 0]),
+          "-x": np.array([-1.0, 0, 0])}.get(fa, np.array([0, 0, 1.0]))
+    e = rig.get("elephant") or {}
+    wts = e.get("weights") or {}
+    out = {"forward_axis": fa, "elephant": int(bool(e)),
+           "trunk_bones": sum(1 for n in names if _re.fullmatch(r"Trunk\d+", n)),
+           "ear_bones": sum(1 for n in names if _re.fullmatch(r"(Left|Right)Ear1?", n)),
+           "region_leg_weight": int(sum(int(wts.get(k) or 0) for k in ("trunk_leg_weight_vertices",
+                                                                        "ear_leg_weight_vertices",
+                                                                        "tusk_leg_weight_vertices"))),
+           "clips": ",".join(sorted(str(c) for c in rig.get("clips") or [])),
+           "ears_mirror_pct_H": float(((e.get("ears") or {}).get("mirror_mismatch_pct_H")) or 0.0)}
+    glb = run / "rig" / "rigged.glb"
+    try:
+        from mt import anim_stand as AS
+        m = AS.Model(glb)
+        rest = m.pose(m.skin(None))
+        H = float(np.ptp(rest[:, 1])) or 1.0
+        t = rest @ ax
+        L = float(np.ptp(t)) or 1.0
+        if "Head" in heads and "Hips" in heads:
+            out["head_ahead_of_hips_pct_L"] = round(float((heads["Head"] - heads["Hips"]) @ ax) / L * 100, 1)
+            ref = heads.get("Nose_End") if "Trunk1" in heads else None
+            end = float(t.max())
+            if ref is not None:                        # the mesh end that holds the trunk tip is the front end
+                end = float(t.max()) if float(ref @ ax) > float(np.median(t)) else float(t.min())
+            out["head_from_trunk_end_pct_L"] = round(abs(end - float(heads["Head"] @ ax)) / L * 100, 1)
+            out["quad_head_end"] = int(out["head_ahead_of_hips_pct_L"] > 0   # (the front end holds the tusks too)
+                                       and out["head_from_trunk_end_pct_L"] <= head_end_max_pct_L
+                                       and (ref is None or float(ref @ ax) > float(np.median(t))))
+        sc = m.sc
+        feet = [k for k, n in enumerate(m.names) if _re.fullmatch(r"(Left|Right)(Front|Hind)Toe_End", n)]
+        if not feet:
+            feet = [k for k, n in enumerate(m.names) if _re.fullmatch(r"(Left|Right)(Front|Hind)Foot", n)]
+        down, seam = {}, 0.0
+        # owner 2026-11-24 «у слона ноги не вертикальные»: the UpLeg -> Foot line from vertical (sagittal, deg)
+        Y_ = np.array([0.0, 1.0, 0.0])
+        legs_ = [(f"{s_}{l_}UpLeg", f"{s_}{l_}Foot") for s_ in ("Left", "Right") for l_ in ("Front", "Hind")
+                 if f"{s_}{l_}UpLeg" in m.index and f"{s_}{l_}Foot" in m.index]
+        inv_ = {n_: np.linalg.inv(sc.ibm[m.index[n_]]) for pr in legs_ for n_ in pr}
+
+        def leg_deg(S_):
+            o_ = []
+            for up_, ft_ in legs_:
+                a_ = (S_[m.index[up_]] @ inv_[up_])[:3, 3]
+                b2 = (S_[m.index[ft_]] @ inv_[ft_])[:3, 3]
+                d_ = a_ - b2
+                o_.append((float(np.degrees(np.arctan2(float(d_ @ ax), float(d_ @ Y_)))), float(b2[1])))
+            return o_
+        r0 = leg_deg(m.skin(None))
+        out["rest_leg_deg_max"] = round(max(abs(a_) for a_, _ in r0), 1) if r0 else -1
+        idle_max, stance_max, swing_max = 0.0, 0.0, 0.0
+        for cn in sc.anims:
+            c = AS.glb_clip(glb, cn, fps=30)
+            if legs_ and cn != "rig_check":
+                per = [leg_deg(m.skin(c, f)) for f in range(len(c["times"]))]
+                for j in range(len(legs_)):
+                    ang_ = np.array([per[f][j][0] for f in range(len(per))])
+                    fy_ = np.array([per[f][j][1] for f in range(len(per))])
+                    if cn in clips_walk:
+                        st_ = fy_ < fy_.min() + 0.01 * H
+                        stance_max = max(stance_max, float(np.abs(ang_[st_]).max()) if st_.any() else 0.0)
+                        swing_max = max(swing_max, float(np.abs(ang_).max()))
+                    else:
+                        idle_max = max(idle_max, float(np.abs(ang_).max()))
+            for b_, q in (c.get("rotations") or {}).items():
+                if _re.fullmatch(r"Trunk\d+|(Left|Right)Ear1?", b_):
+                    d = abs(float(np.dot(q[0], q[-1]))) / (np.linalg.norm(q[0]) * np.linalg.norm(q[-1]) or 1.0)
+                    seam = max(seam, float(np.degrees(2 * np.arccos(min(1.0, d)))))
+            if cn in clips_walk and feet:
+                y0 = np.array([np.linalg.inv(sc.ibm[k])[1, 3] for k in feet])
+                mins = []
+                for f in range(len(c["times"])):
+                    S = m.skin(c, f)
+                    ys = np.array([(S[k] @ np.linalg.inv(sc.ibm[k]))[1, 3] for k in feet])
+                    mins.append(int(((ys - y0) < contact_pct_H / 100.0 * H).sum()))
+                down[cn] = min(mins) if mins else 0
+        out["loop_seam_deg"] = round(seam, 5)
+        out["idle_leg_deg_max"] = round(idle_max, 1)
+        out["stance_leg_deg_max"] = round(stance_max, 1)
+        out["swing_leg_deg_max"] = round(swing_max, 1)
+        out["gait_feet_down_min"] = min(down.values()) if down else -1
+        out["gait_feet_down"] = down
+    except Exception as exc:                            # noqa: BLE001 - the record without the GLB numbers
+        out["glb_error"] = f"{type(exc).__name__}: {exc}"[:200]
+    return out
+
+
 def joint_gate_check(ctx, apply=True):
     """Joints · biped 2026-10-22: the V3 joints gate (mt.joint_gate.evaluate, as the conveyor's QA runs it) on this
     case's rig: the fast analysis first, as the conveyor runs it (--apply: the fast fix may rebuild the rig, so this
@@ -2351,6 +2453,9 @@ def run_check(check: dict, ctx: dict) -> dict:
     if k == "mt_rig_first":
         return mt_rig_first(ctx, inp, a.get("words", ""), a.get("forward_axis", ""), a.get("v3_bound", False),
                             a.get("body", ""), a.get("analysis"), a.get("inputs_bundle"))
+    if k == "elephant_rig":                                        # Elephant V3 (2026-11-24)
+        return elephant_rig(ctx, tuple(a.get("clips_walk") or ("Walk", "Run")), float(a.get("contact_pct_H", 2.0)),
+                            float(a.get("head_end_max_pct_L", 25.0)))
     if k == "joint_gate":                                          # Joints · biped (2026-10-22)
         return joint_gate_check(ctx, bool(a.get("apply", True)))
     if k == "mt_fast_analysis":

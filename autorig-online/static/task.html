@@ -8,7 +8,7 @@
     <title>Task Progress | AutoRig.online</title>
     
     <!-- Styles -->
-    <link rel="stylesheet" href="/static/css/styles.css?v=20260516-home-demo-mobile">
+    <link rel="stylesheet" href="/static/css/styles.css?v=82cbb3210d">
     
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-T4E781EHE4"></script>
@@ -5322,12 +5322,12 @@
     <div id="site-footer"></div>
 
     <!-- Scripts: layout before i18n so header/footer exist when I18n.init runs -->
-    <script src="/static/js/header.js?v=20260516-mobile-nav"></script>
-    <script src="/static/js/footer.js?v=image-to-rig-20260806"></script>
-    <script src="/static/js/site-layout.js?v=20260516-seo-layout"></script>
-    <script src="/static/js/i18n.js"></script>
-    <script src="/static/js/rig-icons.js?v=rigicons1"></script>
-    <script src="/static/js/animation-catalog-retry.js?v=1"></script>
+    <script src="/static/js/header.js?v=7af49a0b78"></script>
+    <script src="/static/js/footer.js?v=196f33f358"></script>
+    <script src="/static/js/site-layout.js?v=21a812bf8b"></script>
+    <script src="/static/js/i18n.js?v=def8a7f7a1"></script>
+    <script src="/static/js/rig-icons.js?v=91fcf3d726"></script>
+    <script src="/static/js/animation-catalog-retry.js?v=4025b8c439"></script>
     <script>
         (function initTaskPageDebug() {
             try {
@@ -5495,8 +5495,8 @@
             }
         };
 
-        // Allowed emails for admin links (Input URL, Worker Progress Page)
-        const ALLOWED_ADMIN_EMAILS = ['eschota@gmail.com', 'vladkcg@gmail.com'];
+        // Admin links (Input URL, Worker Progress Page): the server says who is an admin (/auth/me user.is_admin);
+        // no e-mail address is listed in this public page (2026-10-11).
         let _allowedAdminPromise = null;
         async function isAllowedAdmin() {
             if (_allowedAdminPromise) return _allowedAdminPromise;
@@ -5505,11 +5505,7 @@
                     const authResp = await fetch('/auth/me');
                     if (authResp.ok) {
                         const authData = await authResp.json();
-                        const email = authData?.user?.email;
-                        return (
-                            email &&
-                            ALLOWED_ADMIN_EMAILS.includes(String(email).toLowerCase())
-                        );
+                        return authData?.user?.is_admin === true;
                     }
                 } catch (e) {
                     // ignore
@@ -6534,15 +6530,14 @@
                 
                 // Update author overlay (top left)
                 const authorLink = document.getElementById('task-author-link');
-                if (authorLink && info.author_email) {
-                    // Show only username part (hide @ and domain)
-                    const email = info.author_email;
-                    const atIndex = email.indexOf('@');
-                    const authorDisplay = info.author_nickname || (atIndex > 0 ? email.substring(0, atIndex) : email);
-                    
+                if (authorLink && /^[0-9a-f]{10}$/.test(String(info.author_handle || ''))) {
+                    // Privacy (2026-10-11): the public name and the author page, never an e-mail address
+                    const authorDisplay = info.author_name || info.author_nickname || '';
+                    const uiLang = (window.__AUTORIG_LANG__ && window.__AUTORIG_LANG__.lang) || 'en';
+                    const prefix = ['ru', 'zh', 'hi', 'fa'].includes(uiLang) ? `/${uiLang}` : '';
                     authorLink.textContent = authorDisplay;
-                    authorLink.href = `/gallery?author=${encodeURIComponent(info.author_email)}`;
-                    authorLink.title = info.author_email;
+                    authorLink.href = `${prefix}/author/${info.author_handle}`;
+                    authorLink.title = authorDisplay;
                     authorLink.classList.remove('hidden');
                 }
             },
@@ -21515,6 +21510,6 @@
         };
     </script>
 
-    <script src="/static/js/model-sale-offers.js?v=20260728-1"></script>
+    <script src="/static/js/model-sale-offers.js?v=8d0693fdd2"></script>
 </body>
 </html>

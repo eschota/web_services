@@ -156,6 +156,9 @@ async def delete_session(db: AsyncSession, token: str):
 # =============================================================================
 # User Management
 # =============================================================================
+from sqlalchemy import or_ as sa_or_
+
+
 async def apply_pending_gumroad_credits(db: AsyncSession, user: User) -> int:
     """
     Backfill Gumroad purchases that arrived before the buyer created/logged into
@@ -189,10 +192,22 @@ async def apply_pending_gumroad_credits(db: AsyncSession, user: User) -> int:
     # Membership webhooks can arrive before the buyer's first AutoRig login.
     # Replay the small immutable Gumroad ledger in timestamp order so the same
     # event logic handles both immediate and delayed account linking.
+    # A monthly renewal webhook carries only the Gumroad checkout email (no
+    # url_params[userid]), and it can differ from the AutoRig login email
+    # (incident 2026-12-24: renewal under adlersj@msn.com never reached the
+    # member signed in as another address). Match the ledger by the login
+    # email, the linked Gumroad email and the membership id.
+    ledger_match = [func.lower(GumroadPurchase.email) == email]
+    linked_gumroad_email = (getattr(user, "gumroad_email", None) or "").strip().lower()
+    if linked_gumroad_email and linked_gumroad_email != email:
+        ledger_match.append(func.lower(GumroadPurchase.email) == linked_gumroad_email)
+    own_subscription_id = (getattr(user, "autorig_subscription_id", None) or "").strip()
+    if own_subscription_id:
+        ledger_match.append(GumroadPurchase.subscription_id == own_subscription_id)
     subscription_rows = await db.execute(
         select(GumroadPurchase)
         .where(
-            func.lower(GumroadPurchase.email) == email,
+            sa_or_(*ledger_match),
             GumroadPurchase.test.is_(False),
             func.lower(GumroadPurchase.product_permalink).in_(
                 [key.lower() for key in AUTORIG_SUBSCRIPTION_PRODUCT_KEYS]

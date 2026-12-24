@@ -2376,6 +2376,191 @@
    "what": "the robot run 2f9b3829fccd262cd2a9's re-rig inputs that change its rig_first result: analysis/parts_seg.json + parts_seg.npz (the analyser's part labels on proj/model.glb, json sha bfe918ba, npz c3f27553). Measured one at a time on production files 2026-10-22 (Joints · biped): proj/*.json, card, phases.json, run.json, category, constitution and v3/analysis.json each leave the bare build (kept_draft, contact 527, 899 edges over 4x, joints counted 6); parts_seg alone gives the conveyor's rig (A opened, contact 0, 0 edges over 4x, joints pass), the same as all of them together",
    "sha256": "9e3654e720e783d8d6bd9307f70d7cf1cedab4a81ae44b9ef8b76c4d204d528d",
    "bytes": 94413
+  },
+  "dfa95533.model.glb": {
+   "source": "/srv/autorig/data/motion_transfer/runs/9e9072212382a239a008/proj/model.glb",
+   "task": "dfa95533",
+   "what": "a brachiosaurus (sauropod) toy, the tail tip on the ground behind the hind feet (Vision body: quadruped, «Sauropod dinosaur»)",
+   "sha256": "7a2c56f05caebe290aab77f8ba76781e3275b0a70d98da768d1814c2fb3db380",
+   "bytes": 116484
+  },
+  "357d36fb.model.glb": {
+   "source": "/srv/autorig/data/motion_transfer/runs/b8c0f670a9a8099b30c0/proj/model_source.glb",
+   "task": "357d36fb-f28c-4ce2-a927-dafdefeb7b07",
+   "what": "Sports Car by Quaternius (low-poly, CC0)",
+   "sha256": "2878182e9a17b809d45b0a184f51560eab755b2d7e3058bf02acbd5fcd0ca78b",
+   "bytes": 171300
+  },
+  "58b4831d.model.glb": {
+   "source": "/srv/autorig/data/motion_transfer/runs/89238b69799e6c4c785b/proj/model_source.glb",
+   "task": "58b4831d-0e82-4605-b968-aa50856af8b4",
+   "what": "Car by Poly by Google (low-poly pickup)",
+   "sha256": "adb3cd808e6c31f3dd895a081864abdcadd3689d769f276cc13f35388f07c380",
+   "bytes": 40460
+  },
+  "58b4831d.category.json": {
+   "source": "/srv/autorig/data/motion_transfer/runs/89238b69799e6c4c785b/analysis/category.json",
+   "task": "58b4831d-0e82-4605-b968-aa50856af8b4",
+   "what": "the run's Vision category (vehicle / car, «blue pickup truck»)",
+   "sha256": "eb48fd49a149f114fb7217a65449bd41e8b33fadc4399c0c8b1e1908740fbd69",
+   "bytes": 185
+  },
+  "66f35519.model.glb": {
+   "source": "/srv/autorig/data/motion_transfer/runs/758b067c73dba0468e66/proj/model_source.glb",
+   "task": "66f35519-95fc-438b-984e-94fe86c8e422",
+   "what": "black Formula 1 race car (race car 1.glb, all four rims in one object Object_14)",
+   "sha256": "cfe357fbff27a4d16f962007508118c2351faabde81c4ef4a84a313b5baef1bc",
+   "bytes": 5415804
+  },
+  "0cf9378e.model.glb": {
+   "source": "/srv/autorig/data/motion_transfer/runs/7afc1ee53c671f7c4218/proj/model_source.glb",
+   "task": "0cf9378e-754d-421d-a8c9-a8d362e0a0f8",
+   "what": "riding lawn mower «Greanlawn Rider.fbx» (small front wheels 0.25 R above the ground)",
+   "sha256": "2302ff550ac365bb195441d3de75ecea69c6c839054d1c1801189e55dc00f861",
+   "bytes": 1062256
+  },
+  "0cf9378e.category.json": {
+   "source": "/srv/autorig/data/motion_transfer/runs/7afc1ee53c671f7c4218/analysis/category.json",
+   "task": "0cf9378e-754d-421d-a8c9-a8d362e0a0f8",
+   "what": "the run's Vision category (vehicle / car, «vintage farm cart»)",
+   "sha256": "9cd0de164c9640a253a8a9d3fefa3db4d5a8d5bd0558761911e4874c2000aa8e",
+   "bytes": 185
+  },
+  "46927b02.model.glb": {
+   "source": "/srv/autorig/data/motion_transfer/runs/f26a03d00706a07a382f/proj/model_source.glb",
+   "task": "46927b02-2c7a-4d76-8f3a-8d1735b1c291",
+   "what": "DREAM FERRARI F40 by Alexander Schick (low-poly, wheel shells)",
+   "sha256": "44531d109c2623392f3d1a8e4c1cbbf46e4c4f70aa799ea99eb4ccaad6db9f12",
+   "bytes": 283996
+  },
+  "f40_kept_up.inputs.tgz": {
+   "source": "/srv/autorig/data/autotests/bundles/f40_kept_up.inputs.tgz",
+   "task": "46927b02-2c7a-4d76-8f3a-8d1735b1c291",
+   "what": "the F40 run f26a03d0's proj/orient.json (up +x applied by the 10-20 «flat base» guard, then «kept» by every vehicle build) + analysis/category.json (Vision: vehicle)",
+   "sha256": "699d1400c1436fd812a78a3c5b2184bdf93b017a39cf04790b9c93d2fa69c371",
+   "bytes": 992
+  },
+  "76ac4ed5.model.glb": {
+   "source": "/srv/autorig/data/motion_transfer/runs/119eaa42107f7fe24426/proj/model_source.glb",
+   "task": "76ac4ed5-ed5d-4505-b1dc-9a28064a54ad",
+   "what": "otochung.glb - an AI blue sports car, the wheels fused into the body",
+   "sha256": "745aad9abf4b2760a049424f707c0a38068f40b720a67ef87bce3a5c825f9c03",
+   "bytes": 14850732
+  },
+  "otochung_kept_up.inputs.tgz": {
+   "source": "/srv/autorig/data/autotests/bundles/otochung_kept_up.inputs.tgz",
+   "task": "76ac4ed5-ed5d-4505-b1dc-9a28064a54ad",
+   "what": "the run 119eaa42's proj/orient.json (up -x applied by the 10-23 limb-topology orientator, its +y four-blob candidate vetoed) + analysis/category.json (Vision: vehicle)",
+   "sha256": "04d934b209c2f1f28803dfded28cf0bfec90bd3f3fdf5bec759b5928c950e2bf",
+   "bytes": 1438
+  },
+  "d8f25998.model.glb": {
+   "source": "/srv/autorig/data/motion_transfer/runs/36a6f488137e7bcc746b/proj/model_source.glb",
+   "task": "d8f25998-c2ea-4751-a93f-b71ccd53f851",
+   "what": "Formula 1 2026 car (f1_2026_r26.glb): one named wheel group of 2 primitives, 12 round shells",
+   "sha256": "f57c0c95f0d0a683dcfc7ab05730ca1c6aa3c648df3e9d14c472b107ad2d926b",
+   "bytes": 41885212
+  },
+  "f1_2026_named_one.inputs.tgz": {
+   "source": "/srv/autorig/data/autotests/bundles/f1_2026_named_one.inputs.tgz",
+   "task": "d8f25998-c2ea-4751-a93f-b71ccd53f851",
+   "what": "the run 36a6f488's proj/orient.json + analysis/category.json (Vision: vehicle, «Formula 1 race car»)",
+   "sha256": "eca74f1fa58d7b6175c7d9228581e29ad98bc538c5e42676a5e4f562d2f77c3d",
+   "bytes": 1582
+  },
+  "4af731aa.model.glb": {
+   "source": "/srv/autorig/data/motion_transfer/runs/bbfdc269f53f255ba60d/proj/model.glb",
+   "task": "4af731aa-1ea5-414f-93b0-fc821b1eef5b",
+   "what": "SM_Colobus: a cartoon monkey on all fours, curled tail",
+   "sha256": "2939f18fc6df4fa6534c52539e74ed67892a346d1188dd035aa796edaabeb794",
+   "bytes": 61068
+  },
+  "4af731aa.category.json": {
+   "source": "/srv/autorig/data/motion_transfer/runs/bbfdc269f53f255ba60d/analysis/category.json",
+   "task": "4af731aa-1ea5-414f-93b0-fc821b1eef5b",
+   "what": "the run's Vision category (body quadruped)",
+   "sha256": "c3769d6ea581eac40aacc1f43f35811a5e805bbd587a71fc04a7706d6deea0c9",
+   "by": "AutoRig · Птицы (patch 66, 2026-10-29)",
+   "bytes": 193
+  },
+  "8b028e3a.model.glb": {
+   "source": "/srv/autorig/data/motion_transfer/runs/9836d4a880bf706fbe48/proj/model.glb",
+   "task": "8b028e3a-b4d1-4e63-be3a-8dc32aa4c2b3",
+   "what": "Gorilla by Poly by Google: a low-poly gorilla knuckle-walking on all fours",
+   "sha256": "aebcbde2234ece994bf13b5d18bd025581fc1abb1e1736131f8f7ed14536fdce",
+   "bytes": 41124
+  },
+  "8b028e3a.category.json": {
+   "source": "/srv/autorig/data/motion_transfer/runs/9836d4a880bf706fbe48/analysis/category.json",
+   "task": "8b028e3a-b4d1-4e63-be3a-8dc32aa4c2b3",
+   "what": "the run's Vision category (body quadruped)",
+   "sha256": "7b6c13728f180db29c3e3250c039dfe054b2baa220d0b05c576ed9882151a004",
+   "by": "AutoRig · Птицы (patch 66, 2026-10-29)",
+   "bytes": 185
+  },
+  "8aecbcb0.model.glb": {
+   "source": "/srv/autorig/data/motion_transfer/runs/a63829a2aaf6e32fe853/proj/model.glb",
+   "task": "8aecbcb0-bce7-4af4-8a09-4d5db44144c3",
+   "what": "Spider monkey by Poly by Google: a low-poly monkey on all fours with a long floor tail",
+   "sha256": "45e5eb5e5ba8ed2d642fcfa277239a4c674ed008ff1e5513102c48b4e884d9a4",
+   "bytes": 967468
+  },
+  "8aecbcb0.category.json": {
+   "source": "/srv/autorig/data/motion_transfer/runs/a63829a2aaf6e32fe853/analysis/category.json",
+   "task": "8aecbcb0-bce7-4af4-8a09-4d5db44144c3",
+   "what": "the run's Vision category (body quadruped)",
+   "sha256": "202c27f909daeec5452e3a91a702a1c992e4f208cd243ddd11f6278c5b749f9b",
+   "by": "AutoRig · Птицы (patch 66, 2026-10-29)",
+   "bytes": 188
+  },
+  "d761f032.model.glb": {
+   "source": "/srv/autorig/data/motion_transfer/runs/7c8a289ca6fcd45f2cc8/proj/model.glb",
+   "task": "d761f032-dbfd-4aee-b177-5a051752eba2",
+   "what": "African elephant RA_AfricanElephant_LOD0 (head at -Z in the model frame, run 7c8a289c): rigged backwards by patch 46 on a stale facing.json",
+   "sha256": "b8aa951ad4e770a05f9a2f5baa599be57ee502f32d005ccbc886439187d0838a",
+   "bytes": 7591668
+  },
+  "d761f032.inputs.tgz": {
+   "source": "/srv/autorig/data/motion_transfer/runs/7c8a289ca6fcd45f2cc8 (bundle, built by /tmp/eleph-impl/mkcorpus.py)",
+   "task": "d761f032-dbfd-4aee-b177-5a051752eba2",
+   "what": "run 7c8a289c's re-rig inputs (proj/*.json incl. the STALE facing.json model_key f8454f7eca8ae0c7, front_gate.json vision -z strong, forward.json +z), without phases.json and v3/analysis.json (the words are the file stem only: tests the CamelCase split)",
+   "sha256": "639930e95b7e5e842e2bbfe972d2db04bb7f74624d6d072ed846d472f661cca3",
+   "bytes": 6185
+  },
+  "9112fe1a.inputs.tgz": {
+   "source": "/srv/autorig/data/motion_transfer/runs/d640bf97fd875171a0ae (bundle, built by /tmp/eleph-impl/mkcorpus.py)",
+   "task": "9112fe1a-e8a6-493e-bdb1-89cdc7c5626d",
+   "what": "run d640bf97's re-rig inputs (the same GLB uploaded as african_elephant.glb; the proj was reused from 7c8a289c with the same stale facing.json): the Trunk chain ran along the front leg",
+   "sha256": "520f9fe0e88715eb9add6c9ed3fb7a7db542b7aa4df1fd9e9bd1adb5cbdc5c3f",
+   "bytes": 6591
+  },
+  "746a46df.model.glb": {
+   "source": "/srv/autorig/data/motion_transfer/runs/746a46df6951a49a572a/proj/model.glb",
+   "task": "746a46df",
+   "what": "long-tusked elephant (gallery run 746a46df6951a49a572a, head +Z)",
+   "sha256": "65e933c477949445bcbe37683ddf82820ecb3641c080c14c9423cc13976e4ba0",
+   "bytes": 54721776
+  },
+  "746a46df.inputs.tgz": {
+   "source": "/srv/autorig/data/motion_transfer/runs/746a46df6951a49a572a (bundle, built by /tmp/eleph-impl/mkcorpus.py)",
+   "task": "746a46df",
+   "what": "run 746a46df's proj/*.json + a SYNTHETIC stale biped facing.json (model_key 0000stale0000000): patch 46 must not flip the right +z",
+   "sha256": "00078028dc3a09624d1e814403a468a77c9e207eb22139914e295c59381b14fc",
+   "bytes": 4845
+  },
+  "669ec63f.model.glb": {
+   "source": "/srv/autorig/data/motion_transfer/runs/669ec63f81130f2d0e34/proj/model.glb",
+   "task": "669ec63f",
+   "what": "gallery elephant 669ec63f81130f2d0e34 whose legacy trunk tracer found no hanging tube",
+   "sha256": "b69860b61afdc710d577c0187e9f51b3dfd47034cb42857441858ee9054cd572",
+   "bytes": 55239904
+  },
+  "23aea14d.model.glb": {
+   "source": "/srv/autorig/data/motion_transfer/runs/23aea14da091db842f81/proj/model.glb",
+   "task": "23aea14d",
+   "what": "rhinoceros (gallery run 23aea14da091db842f81): pachyderm, not an elephant",
+   "sha256": "6a26960ad7600da32a8d32d060df45ad64499a9c33bbd8a39513c8a1d86e39be",
+   "bytes": 507992
   }
  },
  "profiles": {
@@ -13084,10 +13269,10 @@
       ],
       "trunk_bones": [
        "==",
-       3
+       5
       ]
      },
-     "note": "farm 2026-10-13: Head 20 -> 0, trunk 3 bones"
+     "note": "farm 2026-10-13: Head 20 -> 0, trunk 3 bones; 2026-11-24 Elephant V3: rings tracer, 5 bones"
     },
     {
      "id": "stand_tear",
@@ -17448,10 +17633,6 @@
        ">=",
        8
       ]
-     },
-     "xfail": {
-      "reason": "Wings V3 not landed: the wings agent stopped on the Sonnet weekly limit (2026-10-15) before multilimb.wing_probe / the arm reach search reached production; the case blocked every MT release (lead, 2026-10-15)",
-      "owner": "Wings · V3"
      }
     },
     {
@@ -22972,6 +23153,1216 @@
       ]
      },
      "note": "the V3 joints gate (mt.joint_gate.evaluate) after the fast analysis with --apply, as the conveyor's QA runs it; last in the case because the fast fix may rebuild the rig (Joints · biped 2026-10-22: the robot skeleton fix of 2026-10-21, MT 474a703)"
+    }
+   ]
+  },
+  {
+   "id": "sauropod_quadruped_tail_ground",
+   "task": "dfa95533-34b9-4869-9659-95b8c495f577",
+   "cost": 1,
+   "defect": "service watch 2026-10-28: the brachiosaurus dfa95533 (Vision: quadruped, «Sauropod dinosaur») was delivered as done with an upright rig - two legs, one parented to the Tail, and ONE arm chain - because creature.UPRIGHT_WORDS route every «dinosaur» to the upright plan (patch 42: sauropods / stegosaurs / ankylosaurs / ceratopsians get the quadruped plan); on the quadruped plan its tail tip lying on the ground behind the hind feet became the hind leg column and the real hind legs went to the Tail bones (patch 44: a ground run drifting towards the body is a tail / snout lying on the ground, not a leg column).",
+   "checks": [
+    {
+     "id": "mt_rig",
+     "kind": "mt_rig_first",
+     "paths": [
+      "mt"
+     ],
+     "input": "dfa95533.model.glb",
+     "params": {
+      "words": "Sauropod dinosaur",
+      "body": "quadruped"
+     },
+     "thresholds": {
+      "seconds": [
+       "<=",
+       60
+      ],
+      "body_plan": [
+       "==",
+       "quadruped"
+      ],
+      "bones": [
+       ">=",
+       28
+      ],
+      "clips": [
+       ">=",
+       5
+      ],
+      "rig_check_2x": [
+       "<=",
+       4
+      ],
+      "quad_crossed_pairs": [
+       "==",
+       0
+      ]
+     },
+     "note": "lab 2026-10-28: prod upright 19 bones; patch 42 alone quadruped 32 bones with rig_check_2x 12 (hind legs in the tail tip, stand far leak 7.1 %); patches 42 + 44 quadruped 32 bones, rig_check_2x 0, stand Walk leak 0.06 %, far 0"
+    }
+   ]
+  },
+  {
+   "id": "vehicle_quaternius_lowpoly",
+   "task": "357d36fb-f28c-4ce2-a927-dafdefeb7b07",
+   "cost": 1,
+   "owner": "Vehicles · V3",
+   "defect": "Vehicles V3 patch 49 (owner 2026-10-28 «сосредоточься на авториге машин»): a low-poly car's wheels (8-24 segments round the axle) read as not round from their vertices alone - the Quaternius sports car 357d36fb (run b8c0f670, named FrontLeftWheel / FrontRightWheel / BackWheels) got 1 wheel bone (vertex roundness 0.77 < 0.8, the BackWheels pair not split); mt/vehicle_mesh.py _fit_named + mt/vehicle_wheels_norm.py fit_part / face_points: a low-poly part whose vertex fit fails is fitted again on points over its faces (roundness 0.99); measured 2026-10-28: 4 wheels, 2 axles, up +y",
+   "checks": [
+    {
+     "id": "mt_rig",
+     "kind": "mt_rig_first",
+     "paths": [
+      "mt"
+     ],
+     "input": "357d36fb.model.glb",
+     "params": {
+      "words": "Sports Car by Quaternius"
+     },
+     "thresholds": {
+      "seconds": [
+       "<=",
+       60
+      ],
+      "body_plan": [
+       "==",
+       "vehicle"
+      ],
+      "bones": [
+       "==",
+       6
+      ],
+      "wheels": [
+       "==",
+       4
+      ],
+      "axles": [
+       "==",
+       2
+      ],
+      "wheel_pairs": [
+       "==",
+       2
+      ],
+      "vehicle_up": [
+       "==",
+       "+y"
+      ],
+      "vehicle_turned": [
+       "==",
+       0
+      ],
+      "normaliser_error": [
+       "==",
+       0
+      ]
+     }
+    },
+    {
+     "id": "stand_tear",
+     "kind": "anim_stand",
+     "paths": [
+      "mt"
+     ],
+     "on": "mt_rig",
+     "tier": "base",
+     "params": {
+      "mode": "tear",
+      "clip": "auto"
+     },
+     "thresholds": {
+      "worst_edge_ratio": [
+       "<=",
+       1.5
+      ],
+      "edges_over_4x": [
+       "<=",
+       0
+      ],
+      "tear": [
+       "==",
+       false
+      ],
+      "stretch_valid": [
+       "==",
+       1
+      ]
+     },
+     "owner": "Vehicles · V3",
+     "note": "rigid parts: the body and each wheel one bone, no edge stretches"
+    }
+   ]
+  },
+  {
+   "id": "vehicle_poly_pickup_lowpoly",
+   "task": "58b4831d-0e82-4605-b968-aa50856af8b4",
+   "cost": 1,
+   "owner": "Vehicles · V3",
+   "defect": "Vehicles V3 patch 49: the Poly by Google pickup 58b4831d (run 89238b69, no wheel names, wheel shells of 98 vertices) got 0 wheel bones (vertex coverage 0.33, fill 0.10: no shell wheel, the side-view search failed); mt/vehicle_wheels_norm.py fit_part / face_points: shells fitted again on their faces (roundness 0.985, coverage 1.0, tread 1.0; the 4 headlight shells stay out as off-ground); measured 2026-10-28: 4 wheels, 2 axles, up +y",
+   "checks": [
+    {
+     "id": "mt_rig",
+     "kind": "mt_rig_first",
+     "paths": [
+      "mt"
+     ],
+     "input": "58b4831d.model.glb",
+     "params": {
+      "words": "blue pickup truck",
+      "analysis": {
+       "category.json": "58b4831d.category.json"
+      }
+     },
+     "thresholds": {
+      "seconds": [
+       "<=",
+       60
+      ],
+      "body_plan": [
+       "==",
+       "vehicle"
+      ],
+      "bones": [
+       "==",
+       6
+      ],
+      "wheels": [
+       "==",
+       4
+      ],
+      "axles": [
+       "==",
+       2
+      ],
+      "wheel_pairs": [
+       "==",
+       2
+      ],
+      "vehicle_up": [
+       "==",
+       "+y"
+      ],
+      "vehicle_turned": [
+       "==",
+       0
+      ],
+      "normaliser_error": [
+       "==",
+       0
+      ]
+     }
+    },
+    {
+     "id": "stand_tear",
+     "kind": "anim_stand",
+     "paths": [
+      "mt"
+     ],
+     "on": "mt_rig",
+     "tier": "base",
+     "params": {
+      "mode": "tear",
+      "clip": "auto"
+     },
+     "thresholds": {
+      "worst_edge_ratio": [
+       "<=",
+       1.5
+      ],
+      "edges_over_4x": [
+       "<=",
+       0
+      ],
+      "tear": [
+       "==",
+       false
+      ],
+      "stretch_valid": [
+       "==",
+       1
+      ]
+     },
+     "owner": "Vehicles · V3",
+     "note": "rigid parts: the body and each wheel one bone, no edge stretches"
+    }
+   ]
+  },
+  {
+   "id": "vehicle_f1_one_object",
+   "task": "66f35519-95fc-438b-984e-94fe86c8e422",
+   "cost": 1,
+   "owner": "Vehicles · V3",
+   "defect": "Vehicles V3 patch 50: the black Formula 1 car 66f35519 (run 758b067c, «race car 1.glb») has all four rims in one named object «Object_14»; patch 48 split it once - into the front and the rear pair, each coaxial and so round seen along its axle - and passed each pair as one wheel: 2 wheel bones (each a whole axle), the car turned on its side (up -z); mt/vehicle_mesh.py _split_two_wheels recurses one level (a pair of pairs): measured 2026-10-28: 4 wheels R 3.92 (roundness 0.997), 2 axles, up +y",
+   "checks": [
+    {
+     "id": "mt_rig",
+     "kind": "mt_rig_first",
+     "paths": [
+      "mt"
+     ],
+     "input": "66f35519.model.glb",
+     "params": {
+      "words": "black Formula 1 race car"
+     },
+     "thresholds": {
+      "seconds": [
+       "<=",
+       120
+      ],
+      "body_plan": [
+       "==",
+       "vehicle"
+      ],
+      "bones": [
+       "==",
+       6
+      ],
+      "wheels": [
+       "==",
+       4
+      ],
+      "axles": [
+       "==",
+       2
+      ],
+      "wheel_pairs": [
+       "==",
+       2
+      ],
+      "vehicle_up": [
+       "==",
+       "+y"
+      ],
+      "vehicle_turned": [
+       "==",
+       0
+      ],
+      "normaliser_error": [
+       "==",
+       0
+      ]
+     }
+    },
+    {
+     "id": "stand_tear",
+     "kind": "anim_stand",
+     "paths": [
+      "mt"
+     ],
+     "on": "mt_rig",
+     "tier": "base",
+     "params": {
+      "mode": "tear",
+      "clip": "auto"
+     },
+     "thresholds": {
+      "worst_edge_ratio": [
+       "<=",
+       1.5
+      ],
+      "edges_over_4x": [
+       "<=",
+       0
+      ],
+      "tear": [
+       "==",
+       false
+      ],
+      "stretch_valid": [
+       "==",
+       1
+      ]
+     },
+     "owner": "Vehicles · V3",
+     "note": "rigid parts: the body and each wheel one bone, no edge stretches"
+    }
+   ]
+  },
+  {
+   "id": "vehicle_lawn_rider_front_up",
+   "task": "0cf9378e-754d-421d-a8c9-a8d362e0a0f8",
+   "cost": 1,
+   "owner": "Vehicles · V3",
+   "defect": "Vehicles V3 patch 51: the riding lawn mower 0cf9378e (run 7afc1ee5, «Greanlawn Rider.fbx») has small front wheels (R 329) whose bottoms sit 0.25 R above the big rear wheels' ground; find_wheels dropped both as spares (ground_tol 0.2 R): 2 wheel bones, a tractor on its rear axle; mt/vehicle_wheels_norm.py _low_axle_pairs: two shells of one radius on one axle (coaxial, horizontal, one height) within pair_ground_tol 0.6 R of the ground are an axle; measured 2026-10-28: 4 wheels, 2 axles (front R 329, rear R 590-612)",
+   "checks": [
+    {
+     "id": "mt_rig",
+     "kind": "mt_rig_first",
+     "paths": [
+      "mt"
+     ],
+     "input": "0cf9378e.model.glb",
+     "params": {
+      "words": "vintage farm cart",
+      "analysis": {
+       "category.json": "0cf9378e.category.json"
+      }
+     },
+     "thresholds": {
+      "seconds": [
+       "<=",
+       60
+      ],
+      "body_plan": [
+       "==",
+       "vehicle"
+      ],
+      "bones": [
+       "==",
+       6
+      ],
+      "wheels": [
+       "==",
+       4
+      ],
+      "axles": [
+       "==",
+       2
+      ],
+      "wheel_pairs": [
+       "==",
+       2
+      ],
+      "vehicle_up": [
+       "==",
+       "+y"
+      ],
+      "vehicle_turned": [
+       "==",
+       0
+      ],
+      "normaliser_error": [
+       "==",
+       0
+      ]
+     }
+    },
+    {
+     "id": "stand_tear",
+     "kind": "anim_stand",
+     "paths": [
+      "mt"
+     ],
+     "on": "mt_rig",
+     "tier": "base",
+     "params": {
+      "mode": "tear",
+      "clip": "auto"
+     },
+     "thresholds": {
+      "worst_edge_ratio": [
+       "<=",
+       1.5
+      ],
+      "edges_over_4x": [
+       "<=",
+       0
+      ],
+      "tear": [
+       "==",
+       false
+      ],
+      "stretch_valid": [
+       "==",
+       1
+      ]
+     },
+     "owner": "Vehicles · V3",
+     "note": "rigid parts: the body and each wheel one bone, no edge stretches"
+    }
+   ]
+  },
+  {
+   "id": "vehicle_f40_kept_up",
+   "task": "46927b02-2c7a-4d76-8f3a-8d1735b1c291",
+   "cost": 1,
+   "owner": "Vehicles · V3",
+   "defect": "Vehicles V3 patch 52: a vehicle without two named wheels kept the up of proj/orient.json when it was applied; the F40 46927b02 (run f26a03d0) had +x from the 10-20 orientator («base guard: stands on its flat base»), every vehicle build kept it, the car lay on its side, the wheel shells were spares: 0 wheel bones even after patch 49 (the Poly pickup 58b4831d the same with -z); mt/vehicle_mesh.py _up_from_shells: the round wheel shells counted on the ground per axis up decide (+y 8, the kept +x 0); measured 2026-10-28: 4 wheels, 2 axles, up +y",
+   "checks": [
+    {
+     "id": "mt_rig",
+     "kind": "mt_rig_first",
+     "paths": [
+      "mt"
+     ],
+     "input": "46927b02.model.glb",
+     "params": {
+      "words": "construction vehicle excavator",
+      "inputs_bundle": "f40_kept_up.inputs.tgz"
+     },
+     "thresholds": {
+      "seconds": [
+       "<=",
+       60
+      ],
+      "body_plan": [
+       "==",
+       "vehicle"
+      ],
+      "bones": [
+       "==",
+       6
+      ],
+      "wheels": [
+       "==",
+       4
+      ],
+      "axles": [
+       "==",
+       2
+      ],
+      "wheel_pairs": [
+       "==",
+       2
+      ],
+      "vehicle_up": [
+       "==",
+       "+y"
+      ],
+      "vehicle_turned": [
+       "==",
+       0
+      ],
+      "normaliser_error": [
+       "==",
+       0
+      ]
+     }
+    },
+    {
+     "id": "stand_tear",
+     "kind": "anim_stand",
+     "paths": [
+      "mt"
+     ],
+     "on": "mt_rig",
+     "tier": "base",
+     "params": {
+      "mode": "tear",
+      "clip": "auto"
+     },
+     "thresholds": {
+      "worst_edge_ratio": [
+       "<=",
+       1.5
+      ],
+      "edges_over_4x": [
+       "<=",
+       0
+      ],
+      "tear": [
+       "==",
+       false
+      ],
+      "stretch_valid": [
+       "==",
+       1
+      ]
+     },
+     "owner": "Vehicles · V3",
+     "note": "rigid parts: the body and each wheel one bone, no edge stretches"
+    }
+   ]
+  },
+  {
+   "id": "vehicle_fused_kept_up",
+   "task": "76ac4ed5-ed5d-4505-b1dc-9a28064a54ad",
+   "cost": 1,
+   "owner": "Vehicles · V3",
+   "defect": "Vehicles V3 patch 53: a car whose wheels are fused into the body (no named wheel, no wheel shell: patch 52 has nothing to count) kept the general orientator's CHARACTER up: otochung 76ac4ed5 (run 119eaa42) -x by «limb topology», its +y «vetoed: the head side points down»; 0 wheel bones; mt/vehicle_mesh.py _up_from_orient_feet: the orientator's candidate standing on 4 equal blobs ([48, 48, 45, 45] = the wheels) replaces a character pick; measured 2026-10-28: 4 wheels (side-view circles + mirror), 2 axles, up +y",
+   "checks": [
+    {
+     "id": "mt_rig",
+     "kind": "mt_rig_first",
+     "paths": [
+      "mt"
+     ],
+     "input": "76ac4ed5.model.glb",
+     "params": {
+      "words": "blue sports car",
+      "inputs_bundle": "otochung_kept_up.inputs.tgz"
+     },
+     "thresholds": {
+      "seconds": [
+       "<=",
+       180
+      ],
+      "body_plan": [
+       "==",
+       "vehicle"
+      ],
+      "bones": [
+       "==",
+       6
+      ],
+      "wheels": [
+       "==",
+       4
+      ],
+      "axles": [
+       "==",
+       2
+      ],
+      "wheel_pairs": [
+       "==",
+       2
+      ],
+      "vehicle_up": [
+       "==",
+       "+y"
+      ],
+      "vehicle_turned": [
+       "==",
+       0
+      ],
+      "normaliser_error": [
+       "==",
+       0
+      ]
+     }
+    },
+    {
+     "id": "stand_tear",
+     "kind": "anim_stand",
+     "paths": [
+      "mt"
+     ],
+     "on": "mt_rig",
+     "tier": "base",
+     "params": {
+      "mode": "tear",
+      "clip": "auto"
+     },
+     "thresholds": {
+      "worst_edge_ratio": [
+       "<=",
+       1.5
+      ],
+      "edges_over_4x": [
+       "<=",
+       0
+      ],
+      "tear": [
+       "==",
+       false
+      ],
+      "stretch_valid": [
+       "==",
+       1
+      ]
+     },
+     "owner": "Vehicles · V3",
+     "note": "rigid parts: the body and each wheel one bone, no edge stretches"
+    }
+   ]
+  },
+  {
+   "id": "vehicle_f1_named_one",
+   "task": "d8f25998-c2ea-4751-a93f-b71ccd53f851",
+   "cost": 1,
+   "owner": "Vehicles · V3",
+   "defect": "Vehicles V3 patch 54: the named wheel groups were handed to the normaliser as THE wheels; the Formula 1 2026 d8f25998 (run 36a6f488) has ONE named group (2 primitives, R 2.13) while 12 round shells lie in the model and 4 stand on the ground: 1 wheel bone; mt/vehicle_mesh.py: a single named group goes to the shell finder with everything else, the group itself only as the fallback when no shell is a wheel (the starfighter 93f18707); measured 2026-10-28: 4 wheels, 2 axles, up +y (lab at a 6 GB cap)",
+   "checks": [
+    {
+     "id": "mt_rig",
+     "kind": "mt_rig_first",
+     "paths": [
+      "mt"
+     ],
+     "input": "d8f25998.model.glb",
+     "params": {
+      "words": "Formula 1 race car",
+      "inputs_bundle": "f1_2026_named_one.inputs.tgz"
+     },
+     "thresholds": {
+      "seconds": [
+       "<=",
+       300
+      ],
+      "body_plan": [
+       "==",
+       "vehicle"
+      ],
+      "bones": [
+       "==",
+       6
+      ],
+      "wheels": [
+       "==",
+       4
+      ],
+      "axles": [
+       "==",
+       2
+      ],
+      "wheel_pairs": [
+       "==",
+       2
+      ],
+      "vehicle_up": [
+       "==",
+       "+y"
+      ],
+      "vehicle_turned": [
+       "==",
+       0
+      ],
+      "normaliser_error": [
+       "==",
+       0
+      ]
+     }
+    },
+    {
+     "id": "stand_tear",
+     "kind": "anim_stand",
+     "paths": [
+      "mt"
+     ],
+     "on": "mt_rig",
+     "tier": "base",
+     "params": {
+      "mode": "tear",
+      "clip": "auto"
+     },
+     "thresholds": {
+      "worst_edge_ratio": [
+       "<=",
+       1.5
+      ],
+      "edges_over_4x": [
+       "<=",
+       0
+      ],
+      "tear": [
+       "==",
+       false
+      ],
+      "stretch_valid": [
+       "==",
+       1
+      ]
+     },
+     "owner": "Vehicles · V3",
+     "note": "rigid parts: the body and each wheel one bone, no edge stretches"
+    }
+   ],
+   "timeout_s": 1800
+  },
+  {
+   "id": "primate_all_fours_colobus",
+   "task": "4af731aa-1ea5-414f-93b0-fc821b1eef5b",
+   "cost": 1,
+   "defect": "Patch 66 (owner DEV 2026-10-29 «Принять»): SM_Colobus: a cartoon monkey on all fours, curled tail - Vision body quadruped and the voxel leg detector's «4 columns on the floor», yet creature.plan_for's primate rule (Vision files every gorilla under quadruped) rigged it as a biped 25 with the head / legs outside the mesh; the stance exception (analysis/category.json quadruped + analysis/voxel_legs.json four) makes it a quadruped. The upright primates (gorilla_crouch_biped, gorilla_bust_legless, biped_tail) read «two».",
+   "checks": [
+    {
+     "id": "mt_rig",
+     "kind": "mt_rig_first",
+     "paths": [
+      "mt"
+     ],
+     "input": "4af731aa.model.glb",
+     "tier": "base",
+     "params": {
+      "words": "stylized cartoon gorilla SM_Colobus",
+      "analysis": {
+       "category.json": "4af731aa.category.json"
+      }
+     },
+     "thresholds": {
+      "body_plan": [
+       "==",
+       "quadruped"
+      ],
+      "bones": [
+       ">=",
+       30
+      ]
+     },
+     "owner": "Creature plan · V3 (patch 66)"
+    }
+   ]
+  },
+  {
+   "id": "primate_all_fours_gorilla",
+   "task": "8b028e3a-b4d1-4e63-be3a-8dc32aa4c2b3",
+   "cost": 1,
+   "defect": "Patch 66 (owner DEV 2026-10-29 «Принять»): Gorilla by Poly by Google: a low-poly gorilla knuckle-walking on all fours - Vision body quadruped and the voxel leg detector's «4 columns on the floor», yet creature.plan_for's primate rule (Vision files every gorilla under quadruped) rigged it as a biped 25 with the head / legs outside the mesh; the stance exception (analysis/category.json quadruped + analysis/voxel_legs.json four) makes it a quadruped. The upright primates (gorilla_crouch_biped, gorilla_bust_legless, biped_tail) read «two».",
+   "checks": [
+    {
+     "id": "mt_rig",
+     "kind": "mt_rig_first",
+     "paths": [
+      "mt"
+     ],
+     "input": "8b028e3a.model.glb",
+     "tier": "base",
+     "params": {
+      "words": "low-poly gorilla Горилла-Пиксель Животное Gorilla by Poly by Google - bmfQ1j9CeO2",
+      "analysis": {
+       "category.json": "8b028e3a.category.json"
+      }
+     },
+     "thresholds": {
+      "body_plan": [
+       "==",
+       "quadruped"
+      ],
+      "bones": [
+       ">=",
+       30
+      ]
+     },
+     "owner": "Creature plan · V3 (patch 66)"
+    }
+   ]
+  },
+  {
+   "id": "primate_all_fours_spider_monkey",
+   "task": "8aecbcb0-bce7-4af4-8a09-4d5db44144c3",
+   "cost": 1,
+   "defect": "Patch 66 (owner DEV 2026-10-29 «Принять»): Spider monkey by Poly by Google: a low-poly monkey on all fours with a long floor tail - Vision body quadruped and the voxel leg detector's «4 columns on the floor», yet creature.plan_for's primate rule (Vision files every gorilla under quadruped) rigged it as a biped 25 with the head / legs outside the mesh; the stance exception (analysis/category.json quadruped + analysis/voxel_legs.json four) makes it a quadruped. The upright primates (gorilla_crouch_biped, gorilla_bust_legless, biped_tail) read «two».",
+   "checks": [
+    {
+     "id": "mt_rig",
+     "kind": "mt_rig_first",
+     "paths": [
+      "mt"
+     ],
+     "input": "8aecbcb0.model.glb",
+     "tier": "base",
+     "params": {
+      "words": "low-poly chimpanzee Spider monkey by Poly by Google - 4Ci4DWwucRd",
+      "analysis": {
+       "category.json": "8aecbcb0.category.json"
+      }
+     },
+     "thresholds": {
+      "body_plan": [
+       "==",
+       "quadruped"
+      ],
+      "bones": [
+       ">=",
+       30
+      ]
+     },
+     "owner": "Creature plan · V3 (patch 66)"
+    }
+   ]
+  },
+  {
+   "id": "elephant_reversed_front",
+   "task": "d761f032-dbfd-4aee-b177-5a051752eba2",
+   "cost": 1,
+   "smoke": true,
+   "defect": "owner 2026-11-24 «Add elephant to AutoRig»: RA_AfricanElephant_LOD0 (head at -Z) was rigged backwards - pass 1 stood the elephant on its tail (the CamelCase stem defeated the animal words), the facing.json judged there went stale, and patch 46 (fastrig._quad_head_end) used it to turn Vision's right -z into +z (the rump stands higher than the head). Head in the rump, Trunk1-3 on the tail, 725 trunk vertices on the legs, clips walking tail first. Fix: F1 (facing model_key + strong Vision + only a facing front), F2 (CamelCase split), F3 (trunk witness), F4 (trunk radius floor), trunk rings + 5 bones, ears, tusks on Head, no leg weight on the trunk / ears / tusks, QUAD_ELEPHANT clips with the trunk / ear layer.",
+   "checks": [
+    {
+     "id": "mt_rig",
+     "kind": "mt_rig_first",
+     "paths": [
+      "mt"
+     ],
+     "input": "d761f032.model.glb",
+     "params": {
+      "words": "RA_AfricanElephant_LOD0",
+      "body": "quadruped",
+      "inputs_bundle": "d761f032.inputs.tgz"
+     },
+     "thresholds": {
+      "seconds": [
+       "<=",
+       60
+      ],
+      "body_plan": [
+       "==",
+       "quadruped"
+      ],
+      "bones": [
+       ">=",
+       40
+      ],
+      "clips": [
+       ">=",
+       5
+      ]
+     }
+    },
+    {
+     "id": "elephant",
+     "kind": "elephant_rig",
+     "paths": [
+      "mt"
+     ],
+     "on": "mt_rig",
+     "thresholds": {
+      "forward_axis": [
+       "==",
+       "-z"
+      ],
+      "quad_head_end": [
+       "==",
+       1
+      ],
+      "trunk_bones": [
+       "==",
+       5
+      ],
+      "ear_bones": [
+       "==",
+       4
+      ],
+      "ears_mirror_pct_H": [
+       "<=",
+       5.0
+      ],
+      "region_leg_weight": [
+       "==",
+       0
+      ],
+      "clips": [
+       "==",
+       "Idle,Look Around,Run,Tail Wag,Walk"
+      ],
+      "gait_feet_down_min": [
+       ">=",
+       2
+      ],
+      "loop_seam_deg": [
+       "<=",
+       0.0001
+      ],
+      "elephant": [
+       "==",
+       1
+      ],
+      "idle_leg_deg_max": [
+       "<=",
+       5.0
+      ],
+      "stance_leg_deg_max": [
+       "<=",
+       10.0
+      ],
+      "swing_leg_deg_max": [
+       "<=",
+       20.0
+      ]
+     },
+     "owner": "Elephant V3 (RealAnimalsFauna/design/autorig-elephant)"
+    }
+   ]
+  },
+  {
+   "id": "elephant_named_trunk_on_leg",
+   "task": "9112fe1a-e8a6-493e-bdb1-89cdc7c5626d",
+   "cost": 1,
+   "smoke": true,
+   "defect": "curator 2026-11-24: the same elephant GLB uploaded as african_elephant.glb (task 9112fe1a, run d640bf97): the pachyderm path fired (40 joints, Trunk1..3) but the reused proj carried the stale facing.json, so the front stayed +z and the Trunk chain ran down the front leg; Walk tore the trunk into a ribbon behind the leg.",
+   "checks": [
+    {
+     "id": "mt_rig",
+     "kind": "mt_rig_first",
+     "paths": [
+      "mt"
+     ],
+     "input": "d761f032.model.glb",
+     "params": {
+      "words": "African elephant RA_AfricanElephant_LOD0",
+      "body": "quadruped",
+      "inputs_bundle": "9112fe1a.inputs.tgz"
+     },
+     "thresholds": {
+      "seconds": [
+       "<=",
+       60
+      ],
+      "body_plan": [
+       "==",
+       "quadruped"
+      ],
+      "bones": [
+       ">=",
+       40
+      ],
+      "clips": [
+       ">=",
+       5
+      ]
+     }
+    },
+    {
+     "id": "elephant",
+     "kind": "elephant_rig",
+     "paths": [
+      "mt"
+     ],
+     "on": "mt_rig",
+     "thresholds": {
+      "forward_axis": [
+       "==",
+       "-z"
+      ],
+      "quad_head_end": [
+       "==",
+       1
+      ],
+      "trunk_bones": [
+       "==",
+       5
+      ],
+      "ear_bones": [
+       "==",
+       4
+      ],
+      "ears_mirror_pct_H": [
+       "<=",
+       5.0
+      ],
+      "region_leg_weight": [
+       "==",
+       0
+      ],
+      "clips": [
+       "==",
+       "Idle,Look Around,Run,Tail Wag,Walk"
+      ],
+      "gait_feet_down_min": [
+       ">=",
+       2
+      ],
+      "loop_seam_deg": [
+       "<=",
+       0.0001
+      ],
+      "elephant": [
+       "==",
+       1
+      ],
+      "idle_leg_deg_max": [
+       "<=",
+       5.0
+      ],
+      "stance_leg_deg_max": [
+       "<=",
+       10.0
+      ],
+      "swing_leg_deg_max": [
+       "<=",
+       20.0
+      ]
+     },
+     "owner": "Elephant V3 (RealAnimalsFauna/design/autorig-elephant)"
+    },
+    {
+     "id": "mt_bones",
+     "kind": "bone_outside",
+     "paths": [
+      "mt"
+     ],
+     "on": "mt_rig",
+     "thresholds": {
+      "trunk_bones": [
+       "==",
+       5
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "elephant_gallery_longtusk",
+   "task": "746a46df",
+   "cost": 2,
+   "defect": "patch-46 counter-case (design 1.4): with a stale biped facing.json the long-tusked elephant (+z end top 0.23 H, -z end 0.87 H) would have been turned from its right +z to -z.",
+   "checks": [
+    {
+     "id": "mt_rig",
+     "kind": "mt_rig_first",
+     "paths": [
+      "mt"
+     ],
+     "input": "746a46df.model.glb",
+     "params": {
+      "words": "long-tusked elephant",
+      "body": "quadruped",
+      "inputs_bundle": "746a46df.inputs.tgz"
+     },
+     "thresholds": {
+      "seconds": [
+       "<=",
+       120
+      ],
+      "body_plan": [
+       "==",
+       "quadruped"
+      ],
+      "bones": [
+       ">=",
+       38
+      ],
+      "clips": [
+       ">=",
+       5
+      ]
+     }
+    },
+    {
+     "id": "elephant",
+     "kind": "elephant_rig",
+     "paths": [
+      "mt"
+     ],
+     "on": "mt_rig",
+     "owner": "Elephant V3 (RealAnimalsFauna/design/autorig-elephant)",
+     "thresholds": {
+      "forward_axis": [
+       "==",
+       "+z"
+      ],
+      "trunk_bones": [
+       "==",
+       5
+      ],
+      "region_leg_weight": [
+       "==",
+       0
+      ],
+      "elephant": [
+       "==",
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "elephant_gallery_notrunk",
+   "task": "669ec63f",
+   "cost": 3,
+   "defect": "gallery elephant 669ec63f81130f2d0e34: the legacy trunk tracer reported «no hanging tube in front below the head»; the rings tracer must find the trunk.",
+   "checks": [
+    {
+     "id": "mt_rig",
+     "kind": "mt_rig_first",
+     "paths": [
+      "mt"
+     ],
+     "input": "669ec63f.model.glb",
+     "params": {
+      "words": "elephant",
+      "body": "quadruped"
+     },
+     "thresholds": {
+      "seconds": [
+       "<=",
+       240
+      ],
+      "body_plan": [
+       "==",
+       "quadruped"
+      ],
+      "bones": [
+       ">=",
+       38
+      ],
+      "clips": [
+       ">=",
+       5
+      ]
+     },
+     "tier": "extended"
+    },
+    {
+     "id": "elephant",
+     "kind": "elephant_rig",
+     "paths": [
+      "mt"
+     ],
+     "on": "mt_rig",
+     "tier": "extended",
+     "owner": "Elephant V3 (RealAnimalsFauna/design/autorig-elephant)",
+     "thresholds": {
+      "forward_axis": [
+       "==",
+       "+z"
+      ],
+      "trunk_bones": [
+       "==",
+       5
+      ]
+     },
+     "xfail": {
+      "reason": "rings tracer on a 265k-vertex gallery mesh: not yet verified in the gate (promote when it passes)",
+      "owner": "Elephant V3 (RealAnimalsFauna/design/autorig-elephant)"
+     }
+    }
+   ]
+  },
+  {
+   "id": "pachyderm_rhino_not_elephant",
+   "task": "23aea14d",
+   "cost": 1,
+   "defect": "guard (design 6.2): a rhinoceros is a pachyderm but not the elephant variant - no ear bones, no trunk layer, the default quadruped clips.",
+   "checks": [
+    {
+     "id": "mt_rig",
+     "kind": "mt_rig_first",
+     "paths": [
+      "mt"
+     ],
+     "input": "23aea14d.model.glb",
+     "params": {
+      "words": "rhinoceros",
+      "body": "quadruped"
+     },
+     "thresholds": {
+      "seconds": [
+       "<=",
+       60
+      ],
+      "body_plan": [
+       "==",
+       "quadruped"
+      ],
+      "bones": [
+       ">=",
+       30
+      ],
+      "clips": [
+       ">=",
+       5
+      ]
+     }
+    },
+    {
+     "id": "elephant",
+     "kind": "elephant_rig",
+     "paths": [
+      "mt"
+     ],
+     "on": "mt_rig",
+     "owner": "Elephant V3 (RealAnimalsFauna/design/autorig-elephant)",
+     "thresholds": {
+      "elephant": [
+       "==",
+       0
+      ],
+      "ear_bones": [
+       "==",
+       0
+      ],
+      "trunk_bones": [
+       "==",
+       0
+      ],
+      "clips": [
+       "==",
+       "Gallop,Idle,Jump,Look Around,Tail Wag,Trot,Walk"
+      ]
+     }
     }
    ]
   }
