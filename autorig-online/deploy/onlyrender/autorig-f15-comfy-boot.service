@@ -1,0 +1,20 @@
+[Unit]
+Description=AutoRig F15 ComfyUI loopback tunnel (VPS 18588 to F15 8588)
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=!/run/systemd/transient/autorig-f15-comfy-18588.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+User=autorig
+UMask=0077
+NoNewPrivileges=yes
+ExecCondition=/usr/bin/python3 -B -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",18588)); s.close()'
+ExecStart=/usr/bin/ssh -N -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=8 -o ConnectionAttempts=1 -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -i /srv/autorig/secrets/ssh/renderfin_farm_tunnel -p 48588 -L 127.0.0.1:18588:127.0.0.1:8588 user@5.129.157.224
+Restart=always
+RestartSec=30s
+TimeoutStopSec=15s
+
+[Install]
+WantedBy=multi-user.target
