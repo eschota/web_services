@@ -655,6 +655,9 @@ class RenderQueue:
         # Without a cooldown, one broken disk/proxy can spend all three task
         # attempts while healthy renderers sit unused.
         self._server_submit_cooldowns: Dict[str, float] = {}
+        # Retry expired input URLs later without letting thousands of old
+        # references consume the whole dispatch pass. Never block another ID.
+        self._input_retry_after: Dict[str, float] = {}
         # (box, workflow token) -> until: a box whose ComfyUI lacks a node class
         # a workflow needs (missing_node_type) is kept off THAT workflow and
         # the task goes to another box (2026-09-29: worker-4090 advertised
@@ -1482,6 +1485,8 @@ class RenderQueue:
 
     async def tick(self) -> None:
         """One scheduler pass (kept separate for tests)."""
+        # Finished jobs release their GPU before another walk of the backlog.
+        await self._poll_rendering()
         self._tick_count += 1
         if self._tick_count % 200 == 0:
             counts: Dict[str, int] = {}
@@ -1498,10 +1503,10 @@ class RenderQueue:
         if now - self._last_dispatch >= config.DISPATCH_INTERVAL_SECONDS:
             # dispatch in parallel: keep going while there are pending tasks
             # AND free capable servers (one in-flight task per server)
-            while await self._dispatch_one():
-                pass
+            for _ in range(max(1, len(self.registry.all()))):
+                if not await self._dispatch_one():
+                    break
             self._last_dispatch = now
-        await self._poll_rendering()
 
     @staticmethod
     def _uses_managed_artifact_spool(
@@ -2200,7 +2205,22 @@ class RenderQueue:
         depths: Dict[str, int],
         stalls: Dict[str, Tuple[str, str, int]],
     ) -> bool:
+        poll_due = time.monotonic() + 3.0
+        live = [s for s in self.registry.all() if s.status == "online"]
+        self._input_retry_after = {
+            key: until for key, until in self._input_retry_after.items()
+            if until > time.monotonic()
+        }
+        faults: Dict[str, int] = {}
         for task in pending:
+            if time.monotonic() >= poll_due:
+                await self._poll_rendering()
+                await asyncio.sleep(0)
+                poll_due = time.monotonic() + 3.0
+            if task.status != TASK_PENDING or task.id in self._input_retry_after:
+                continue
+            if faults.get(task.workflow, 0) >= 6:
+                continue
             if self._upscale_waiting_for_split(task):
                 self._ensure_upscale_split(task)
                 continue
@@ -2210,9 +2230,16 @@ class RenderQueue:
                 # instead of letting it sit Pending or run out of memory.
                 await self._fail(task, too_big)
                 continue
+            # Don't open a model-inventory connection to each offline box
+            # once for every pending prompt. A single unreachable host was
+            # adding 10 seconds * 2200 requests to each status poll.
+            candidates = [s for s in live if s.status == "online"
+                          and routing.server_can_run(s, task.workflow)]
             eligible = await model_eligibility.eligible_names(
-                self._client, self.registry.all(), task.prompt
-            )
+                self._client, candidates, task.prompt
+            ) if candidates else set()
+            if task.status != TASK_PENDING:
+                continue
             server = self._pick_server(task.workflow, depths, task, eligible)
             if server is None and await self._preempt_for_tier(task):
                 return False                                  # the next pass puts it on the freed box
@@ -2292,6 +2319,10 @@ class RenderQueue:
                     continue
                 task.submit_failures += 1
                 if request_fault:
+                    if "404" in str(exc) and "download" in str(exc).lower():
+                        faults[task.workflow] = faults.get(task.workflow, 0) + 1
+                        if time.time() - task.created_at > 86400 and task.submit_failures < 3:
+                            self._input_retry_after[task.id] = time.monotonic() + 3600
                     print(
                         f"[Renderfin][Queue] submit {task.id} to "
                         f"{server.render_server_name} failed (bad request, "
@@ -3081,10 +3112,9 @@ class RenderQueue:
             recovery = unmanaged and config.OOM_RECOVERY_ENABLED
             if task.id in self._cancelling:
                 continue  # cancel() is interrupting it; its _fail decides
-            if (
-                unmanaged
-                and time.time() - task.started_at > config.TASK_TIMEOUT_SECONDS
-            ):
+            if (unmanaged and not task.comfy_prompt_id and
+                    time.time() - task.started_at > config.TASK_TIMEOUT_SECONDS):
+                # No prompt was accepted, so there is no history to retrieve.
                 await self._fail(task, "render timeout")
                 continue
             server = self.registry.get(task.server_name)
@@ -3114,6 +3144,13 @@ class RenderQueue:
                 print(f"[Renderfin][Queue] poll {task.id} failed: {exc!r}")
                 if recovery:
                     await self._note_unanswered_poll(task, server)
+                continue
+            # A delayed poll or restart must not discard a completed job.
+            # Inspect the exact prompt first. A transport fault is not proof
+            # that the worker failed to finish.
+            if (unmanaged and state in ("pending", "unknown")
+                    and time.time() - task.started_at > config.TASK_TIMEOUT_SECONDS):
+                await self._fail(task, "render timeout")
                 continue
             if state == "unavailable":
                 print(f"[Renderfin][Queue] poll {task.id} failed: {task.server_name} answered 5xx")
