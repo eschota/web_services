@@ -655,9 +655,6 @@ class RenderQueue:
         # Without a cooldown, one broken disk/proxy can spend all three task
         # attempts while healthy renderers sit unused.
         self._server_submit_cooldowns: Dict[str, float] = {}
-        # Retry expired input URLs later without letting thousands of old
-        # references consume the whole dispatch pass. Never block another ID.
-        self._input_retry_after: Dict[str, float] = {}
         # (box, workflow token) -> until: a box whose ComfyUI lacks a node class
         # a workflow needs (missing_node_type) is kept off THAT workflow and
         # the task goes to another box (2026-09-29: worker-4090 advertised
@@ -772,6 +769,12 @@ class RenderQueue:
             except Exception as exc:
                 print(f"[Renderfin][Queue] resurrect skip: {exc}")
                 continue
+            # Before durable backoff, old 404s had process-local timers only.
+            # Preserve a retry window when upgrading those outstanding jobs.
+            if (task.status == TASK_PENDING and task.submit_failures >= 2
+                    and task.created_at < day_ago and not task.input_retry_at):
+                task.input_retry_at = time.time() + 3600
+                await self._persist(task)
             if task.status == TASK_RENDERING:
                 # Keep following a render that is still identifiable on a known
                 # server instead of burning GPU time on a fresh submit.
@@ -2207,17 +2210,13 @@ class RenderQueue:
     ) -> bool:
         poll_due = time.monotonic() + 3.0
         live = [s for s in self.registry.all() if s.status == "online"]
-        self._input_retry_after = {
-            key: until for key, until in self._input_retry_after.items()
-            if until > time.monotonic()
-        }
         faults: Dict[str, int] = {}
         for task in pending:
             if time.monotonic() >= poll_due:
                 await self._poll_rendering()
                 await asyncio.sleep(0)
                 poll_due = time.monotonic() + 3.0
-            if task.status != TASK_PENDING or task.id in self._input_retry_after:
+            if task.status != TASK_PENDING or task.input_retry_at > time.time():
                 continue
             if faults.get(task.workflow, 0) >= 6:
                 continue
@@ -2322,7 +2321,7 @@ class RenderQueue:
                     if "404" in str(exc) and "download" in str(exc).lower():
                         faults[task.workflow] = faults.get(task.workflow, 0) + 1
                         if time.time() - task.created_at > 86400 and task.submit_failures < 3:
-                            self._input_retry_after[task.id] = time.monotonic() + 3600
+                            task.input_retry_at = time.time() + 3600
                     print(
                         f"[Renderfin][Queue] submit {task.id} to "
                         f"{server.render_server_name} failed (bad request, "
@@ -2785,6 +2784,18 @@ class RenderQueue:
             multiref.inject_references(workflow_file, workflow, reference_filenames,
                                        list(getattr(prompt, "reference_strengths", None) or []))
         apply_runtime_settings(workflow, prompt, width, height)
+        if prompt.h3_roll_source_id:
+            from . import h3_roll
+            reference = h3_roll.resolve_source(self, prompt)
+            samples = await asyncio.to_thread(h3_roll.control_samples, reference, width, height)
+            guides = []
+            for at, data in samples:
+                name = await comfy_adapter.upload_image(
+                    self._client, server, f"roll_{task.id}_{at}.png", data)
+                guides.append((at, name))
+            if task.status != TASK_PENDING:
+                return
+            h3_roll.apply_guides(workflow, guides)
         if music.is_music(prompt):
             music.apply_music_settings(workflow, prompt)
         if stream_decode.has_video_decode_chain(workflow):

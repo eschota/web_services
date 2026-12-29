@@ -329,6 +329,12 @@ async def api_render_post(request: Request) -> Dict[str, Any]:
     # without the M+ key (the site's own loopback calls are trusted).
     from . import priority
     prompt.priority_class = priority.sanitize_priority_class(prompt.priority_class, request.headers)
+    if prompt.h3_roll_source_id:
+        from . import h3_roll
+        try:
+            h3_roll.resolve_source(_queue(request), prompt)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
     if (prompt.type or "").strip().lower() == "upscale_video_x2":
         return await _enqueue_upscale_video(request, prompt)
     task = await _queue(request).enqueue(prompt)

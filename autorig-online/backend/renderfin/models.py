@@ -49,6 +49,9 @@ class RenderPrompt(BaseModel):
     # H3 clip guide). Empty = no prefix, the template's prefix branch is pruned.
     video_prefix_url: str = ""
     video_prefix_frames: int = 22
+    # Optional second pass for a horizontal profile-to-plan roll. The ID
+    # identifies an existing, completed H3 take with the same two endpoints.
+    h3_roll_source_id: str = Field(default="", max_length=36)
     # Ordered FLUX.2 reference inputs. Avatar requests put the canonical
     # identity image first, an optional detail/second identity view next, and
     # the scene/composition reference last. The order is meaningful to the
@@ -221,6 +224,7 @@ class RenderTask(BaseModel):
     extra_outputs: Dict[str, str] = Field(default_factory=dict)  # e.g. isolated -> path/url
     error: str = ""
     submit_failures: int = 0
+    input_retry_at: float = 0.0
     created_at: float = Field(default_factory=time.time)
     started_at: float = 0
     finished_at: float = 0
