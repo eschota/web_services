@@ -1,4 +1,5 @@
-import {inputOptions,guideFrame,draftSize} from './frame-inputs.js'
+import {captureGuides} from './guide-capture.js'
+import {draftSize} from './frame-inputs.js'
 import {approvedTake,approved} from './approvals.js'
 import {frameReferences,frameContext} from './frame-context.js'
 import {sendShotsToNodes} from './sendToNodes.js'
@@ -20,20 +21,12 @@ async function renderStills(stage,doc,frames,photo,onProgress){
     await stage.begin(draftSize.guideWidth,draftSize.guideHeight)
     for(const f of frames){
       doc.frame=f
-      stage.setPass('beauty')
       stage.evaluate()
-      stage.draw()
-      const options=inputOptions(doc,f)
-      const color=guideFrame(stage.renderer.domElement,photo?options.blur:0)
+      const {color,depth:depthMap}=captureGuides(stage,doc,f,photo)
       const blob=await new Promise(done=>color.toBlob(done,'image/png'))
       if(!blob)throw Error('Unable to render frame '+f)
-      let depth
-      if(photo&&options.depth){
-        stage.setPass('depth')
-        stage.draw()
-        depth=await new Promise(done=>stage.renderer.domElement.toBlob(done,'image/png'))
-        if(!depth)throw Error('Unable to capture depth for frame '+f)
-      }
+      const depth=depthMap?await new Promise(done=>depthMap.toBlob(done,'image/png')):null
+      if(depthMap&&!depth)throw Error('Unable to capture depth for frame '+f)
       const resolved=photo?await frameReferences(doc,f):frameContext(doc,f)
       stills.push({rgb:blob,depth,...resolved})
       onProgress(f)

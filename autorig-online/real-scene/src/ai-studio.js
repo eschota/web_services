@@ -1,4 +1,5 @@
-import {inputOptions,guideFrame,draftSize} from './frame-inputs.js'
+import {captureGuides} from './guide-capture.js'
+import {inputOptions,draftSize} from './frame-inputs.js'
 import {editKey} from './key-settings.js'
 import {approvedTake,clearApproval,toggleApproval,prepareStillReview} from './approvals.js'
 import {frameContext,frameReferences,intervalDirection} from './frame-context.js'
@@ -31,8 +32,8 @@ function aiSignature(doc,frame){
   const options=inputOptions(doc,frame)
   const resolved=view.objects
   const [rgb,photo,depth]=view.guideStrengths
-  const inputs={rgb,blur:view.blur,depth:view.depthEnabled?depth:null,photo:refs.length?photo:null,scene:options.scene}
-  return {v:5,frame,draftSize,inputs,seed:shot?.seed,...(shot?.lockFraming?{lockFraming:true}:{}),fps:doc.fps,...(view.scenePrompt?{scenePrompt:view.scenePrompt}:{}),
+  const inputs={rgb,blur:view.blur,replaceBackground:options.replaceBackground,depth:view.depthEnabled?depth:null,photo:refs.length?photo:null,scene:options.scene}
+  return {v:6,frame,draftSize,inputs,seed:shot?.seed,...(shot?.lockFraming?{lockFraming:true}:{}),fps:doc.fps,...(view.scenePrompt?{scenePrompt:view.scenePrompt}:{}),
     ...(resolved.length?{subjectContext:resolved}:{}),lighting:doc.lighting,lightingRevision:doc.bake?.createdAt??doc.bake?.covered,
     camera:{...props(camera,['position','target','lens']),follow:camera.follow,aperture:camera.aperture,manualFocus:camera.manualFocus},
     objects}
@@ -89,24 +90,20 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
       await stage.begin(draftSize.guideWidth,draftSize.guideHeight)
       doc.frame=frame
       stage.evaluate()
-      const canvas=stage.renderer.domElement
-      stage.setPass('beauty');stage.draw()
+      const {color,depth:depthMap}=captureGuides(stage,doc,frame)
       const entry=still(frame)
-      const makeThumb=()=>{
+      const makeThumb=canvas=>{
         const miniature=document.createElement('canvas')
         miniature.width=384;miniature.height=216
         miniature.getContext('2d').drawImage(canvas,0,0,384,216)
         return miniature.toDataURL('image/jpeg',.83)
       }
-      if(entry)entry.guideThumb=makeThumb()
-      const options=inputOptions(doc,frame)
-      const rgb=png(guideFrame(canvas,options.blur))
-      let depth=null
-      if(options.depth){
-        stage.setPass('depth');stage.draw()
-        depth=png(canvas)
-        if(entry)entry.depthThumb=makeThumb()
-      }else if(entry)delete entry.depthThumb
+      if(entry){
+        entry.guideThumb=makeThumb(color)
+        if(depthMap)entry.depthThumb=makeThumb(depthMap)
+        else delete entry.depthThumb
+      }
+      const rgb=png(color),depth=depthMap?png(depthMap):null
       // toBlob snapshots synchronously. Give the editor back its viewport
       // before PNG encoding and network I/O finish in the background.
       return Promise.all([rgb,depth,frameReferences(doc,frame)]).then(([rgb,depth,context])=>({rgb,depth,...context,width:draftSize.width,height:draftSize.height}))
@@ -298,7 +295,7 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
     }
     prepareStillReview(doc)
     // Opening an old review must not re-submit all its stills on the first unrelated edit.
-    for(const key of doc.aiKeys||[])if(key.signature?.v!==5&&['completed','pending','rendering','error'].includes(key.state)){
+    for(const key of doc.aiKeys||[])if(key.signature?.v!==6&&['completed','pending','rendering','error'].includes(key.state)){
       key.signature=structuredClone(aiSignature(doc,key.frame))
       key.queuedPrompt=keyText(key)
     }

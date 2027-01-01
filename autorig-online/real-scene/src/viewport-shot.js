@@ -50,6 +50,7 @@ function inputsFor(value) {
     depth: value?.depth !== false,
     depthStrength: Number.isFinite(value?.depthStrength) ? clamp(value.depthStrength, 0, 1) : .8,
     scene: value?.scene !== false,
+    replaceBackground: value?.replaceBackground !== false,
     objects: structuredClone(value?.objects || {}),
   }
 }
@@ -173,6 +174,8 @@ export function createViewportShot({viewport, getDoc, state, seek, updateShot, o
   strength.max = 1
   strength.step = .05
   const scenePrompt = checkbox(guide, 'Scene prompt', 'Scene prompt', 'scene')
+  const replaceBackground = checkbox(guide, 'Replace background', 'Replace background', 'background')
+  replaceBackground.parentElement.title = 'Rebuild the whole set from the scene prompt. Keep the visible cast, props and depth.'
   const objects = node(body, 'div', 'rsvs-objects')
   const error = node(pop, 'div', 'rsvs-error')
   error.setAttribute('role', 'status')
@@ -329,6 +332,7 @@ export function createViewportShot({viewport, getDoc, state, seek, updateShot, o
     strength.disabled = !inputs.depth
     if (document.activeElement !== strength) strength.value = String(inputs.depthStrength)
     scenePrompt.checked = inputs.scene
+    replaceBackground.checked = inputs.replaceBackground
     thumbnails.replaceChildren()
     function guideCell(label, title, src) {
       const cell = node(thumbnails, 'span', 'rsvs-thumb rsvs-rgb')
@@ -523,6 +527,7 @@ export function createViewportShot({viewport, getDoc, state, seek, updateShot, o
     if (e.target === depth) inputs.depth = depth.checked
     if (e.target === blur) inputs.blur = Number(blur.value)
     if (e.target === scenePrompt) inputs.scene = scenePrompt.checked
+    if (e.target === replaceBackground) inputs.replaceBackground = replaceBackground.checked
     if (e.target === strength) {
       const next = Number.isFinite(strength.valueAsNumber) ? clamp(strength.valueAsNumber, 0, 1) : .8
       const same = next === inputs.depthStrength

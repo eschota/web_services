@@ -91,7 +91,7 @@ function shots(graph, data) {
     if (data.photo) {
       const { depth, portrait, rgbWeight, depthWeight, photoWeight } = stillInputs(data, i, view)
       const direction = stillDirection({
-        prompt: '', hasDepth: !!depth, hasPortrait: !!portrait,
+        prompt: '', replaceBackground: view.replaceBackground, hasDepth: !!depth, hasPortrait: !!portrait,
         referenceGuide: portrait ? ctx.guide : '', lockFraming: view.lockFraming, camera: view.camera,
       })
       const layout = addText('layout_' + i, 30, y + 649, direction)

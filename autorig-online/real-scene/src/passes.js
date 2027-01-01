@@ -14,6 +14,9 @@ const fragments = {
   ids: `
     gl_FragColor = vec4(objectId, 1.);
   `,
+  subjectMask: `
+    gl_FragColor = vec4(objectId, 1.);
+  `,
   clay: `
     vec3 n = normalize(normal);
     vec3 v = normalize(vViewPosition);
@@ -50,9 +53,18 @@ function dataMaterial(source, pass, subject, depthRange) {
     toneMapped: false,
     blending: THREE.NoBlending,
   })
-  material.customProgramCacheKey = () => `real-scene-${pass}`
-  const color = subjectColor(subject)
-  material.onBeforeCompile = shader => {
+  const binary = pass === 'subjectMask'
+  const secondary = binary && source.customProgramCacheKey().includes(':real-scene-secondary-')
+  material.customProgramCacheKey = () => `real-scene-${pass}${secondary ? '-secondary' : ''}`
+  const color = binary ? new THREE.Vector3().setScalar(subject ? 1 : 0) : subjectColor(subject)
+  material.onBeforeCompile = (shader, renderer) => {
+    if (secondary) {
+      // AutoRig bends hair and fabric after skinning. Keep its vertex code and
+      // uniforms for the identical silhouette, without the beauty fragment code.
+      const fragment = shader.fragmentShader
+      source.onBeforeCompile(shader, renderer)
+      shader.fragmentShader = fragment
+    }
     shader.uniforms.depthRange = {value: depthRange}
     shader.uniforms.objectId = {value: color}
     const lighting = shader.fragmentShader.indexOf('vec3 viewDir =')
@@ -87,6 +99,14 @@ function syncMaterial(material, source, pass) {
   material.displacementBias = source.displacementBias ?? 0
   material.clippingPlanes = source.clippingPlanes
   material.clipIntersection = source.clipIntersection
+  if (pass === 'subjectMask') {
+    material.depthTest = true
+    material.depthWrite = true
+    material.polygonOffset = source.polygonOffset
+    material.polygonOffsetFactor = source.polygonOffsetFactor
+    material.polygonOffsetUnits = source.polygonOffsetUnits
+    material.visible &&= source.colorWrite !== false
+  }
 }
 
 const joints = [
@@ -274,8 +294,10 @@ export function createPasses(renderer, scene) {
     return material
   }
 
-  function render(camera, pass) {
+  function render(camera, pass, selection) {
     if (pass !== 'pose' && !Object.hasOwn(fragments, pass)) throw new Error(`Unknown technical pass: ${pass}`)
+    const mask = pass === 'subjectMask'
+    if (mask && !(selection instanceof Set)) throw new TypeError('The subject mask requires a Set of scene IDs')
     const subjects = []
     const renderables = []
     const hidden = []
@@ -308,13 +330,22 @@ export function createPasses(renderer, scene) {
       const used = new Set()
       for (const node of renderables) {
         let root = node
-        while (root && root.userData.subject == null) root = root.parent
-        if (!root || !node.isMesh || !node.material) {
+        let helper = false
+        while (root && root.userData.subject == null) {
+          if (root.userData.editorOnly || root.isTransformControlsRoot || root.isLightHelper) helper = true
+          root = root.parent
+        }
+        if ((!root && !mask) || helper || !node.isMesh || !node.material) {
           hidden.push(node)
           node.visible = false
           continue
         }
-        const subject = root.userData.subject
+        // Socket mesh descendants inherit the character ID. A socket layer can
+        // also be requested explicitly without selecting its whole character.
+        const subject = mask
+          ? !!((root && selection.has(root.userData.subject)) ||
+              (typeof node.userData.sceneAttachment === 'string' && selection.has(node.userData.sceneAttachment)))
+          : root.userData.subject
         const replace = source => {
           used.add(source.uuid)
           return materialFor(source, pass, subject)
@@ -328,7 +359,7 @@ export function createPasses(renderer, scene) {
           cache.delete(key)
         }
       }
-      if (pass === 'ids') labels.render(renderer, scene, camera)
+      if (pass === 'ids' || mask) labels.render(renderer, scene, camera)
       else renderer.render(scene, camera)
     } finally {
       for (const [node, original] of originals) node.material = original

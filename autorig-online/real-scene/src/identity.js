@@ -27,12 +27,13 @@ export function identityPng(asset){
   return pending
 }
 
-export function stillDirection({scenePrompt='',prompt='',hasDepth=true,hasPortrait=false,referenceGuide='',lockFraming=false,camera}) {
+export function stillDirection({scenePrompt='',prompt='',hasDepth=true,replaceBackground=true,hasPortrait=false,referenceGuide='',lockFraming=false,camera}) {
   const index=hasDepth?3:2
   const lens=Number(camera?.lens)
   const focal=Number.isFinite(lens)&&lens>0?Number(lens.toFixed(1))+' mm ':''
   return [
-    'One live-action film photograph. <image1> fixes the '+focal+'camera crop, environment, light, pose, props and subject count. Keep its clothing unless the story specifies a replacement.',
+    'One live-action film photograph. <image1> fixes the '+focal+'camera crop, pose, light direction, props and subject count. Keep its clothing unless the story specifies a replacement.',
+    replaceBackground?'Rebuild the entire location from scratch, edge to edge. Replace the plain staging backdrop and every background surface, including the floor. Photograph a real, deep, detailed environment from the story. Match perspective and ground contact with natural cast shadows. No studio backdrop, copied CG architecture or empty void.':'Preserve the setting and architecture from image 1.',
     hasDepth?'<image2> is the matching Z-depth map of the same shot, near white, for occlusion and separation only.':'',
     hasPortrait?'<image'+index+'> supplies appearance only. Match identity and features to existing subjects. Never copy reference poses, outfits, backgrounds or add figures. '+referenceGuide.replace(/^Image \d+ /,'Image '+index+' '):'',
     lockFraming?'Strict crop. Show only the body parts visible in the first image at their original scale.':'',

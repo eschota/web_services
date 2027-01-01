@@ -219,7 +219,7 @@
 .rsvs-check { min-height: 19px; cursor: pointer; }
 .rsvs-check:has(input:disabled) { opacity: .48; cursor: default; }
 .rsvs-check:has([data-input="rgb"]) { opacity: 1; }
-.rsvs-guide .rsvs-check:last-child { grid-column: 1/-1; }
+.rsvs-guide .rsvs-check:last-child { min-width:0; }
 .rsvs-check input[type="checkbox"] { width: 13px; height: 13px; flex: none; cursor: inherit; accent-color: var(--rsvs-ink); }
 .rsvs-blur, .rsvs-strength { justify-content: space-between; gap: 5px; }
 .rsvs-blur select, .rsvs-strength input {

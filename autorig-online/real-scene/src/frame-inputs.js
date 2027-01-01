@@ -15,6 +15,7 @@ export function inputOptions(doc,frame) {
   return {
     blur:blurSteps.includes(raw.blur)?raw.blur:0,
     scene:raw.scene!==false,depth:raw.depth!==false,depthStrength,
+    replaceBackground:raw.replaceBackground!==false,
     guideStrengths:[weight(levels[0],1),weight(levels[1],1),depthStrength],
     objects:raw.objects||{}
   }

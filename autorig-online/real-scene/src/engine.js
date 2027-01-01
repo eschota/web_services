@@ -68,6 +68,21 @@ export function createStage(canvas,callbacks){
     }
     else passes.render(camera,pass)
   }
+  function drawSubjectMask(ids) {
+    const target = renderer.getRenderTarget()
+    const face = renderer.getActiveCubeFace()
+    const level = renderer.getActiveMipmapLevel()
+    const helpers = [gizmoHelper, grid, ...Array.from(actors.values(), entry => entry.helper)].filter(Boolean)
+    const visibility = helpers.map(node => node.visible)
+    try {
+      for (const helper of helpers) helper.visible = false
+      renderer.setRenderTarget(null)
+      passes.render(camera, 'subjectMask', ids)
+    } finally {
+      helpers.forEach((node, index) => { node.visible = visibility[index] })
+      if (target) renderer.setRenderTarget(target, face, level)
+    }
+  }
   function invalidate(){
     if(!schedule && !rendering) schedule=requestAnimationFrame(()=>{schedule=0;draw()})
   }
@@ -380,7 +395,7 @@ export function createStage(canvas,callbacks){
     configure(selection,mode,activeBone)
     evaluate()
   }
-  return {scene,renderer,lighting,camera,grid,actors,outline,poseOnly,configure,load,add,remove,evaluate,draw,resize,invalidate,
+  return {scene,renderer,lighting,camera,grid,actors,outline,poseOnly,configure,load,add,remove,evaluate,draw,drawSubjectMask,resize,invalidate,
     setPass(value){pass=value;invalidate()}, get pass(){return pass},
     getLights,staticRoots,face,pick,fit,findRuntime,snapshot,begin,finish,
     get busy(){return dragging||orbiting||rendering}}

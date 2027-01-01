@@ -145,14 +145,14 @@ async function portraitUrl(blob,signal){
   signal?.throwIfAborted()
   return url
 }
-export async function submitStill({ rgb, depth, portrait, scenePrompt='', referenceGuide='',guideStrengths=[1,1,.8],depthEnabled=true,camera,lockFraming=false, width=draftSize.width,height=draftSize.height,prompt = '', seed = 0, signal }) {
+export async function submitStill({ rgb, depth, portrait, scenePrompt='', referenceGuide='',guideStrengths=[1,1,.8],depthEnabled=true,replaceBackground=true,camera,lockFraming=false, width=draftSize.width,height=draftSize.height,prompt = '', seed = 0, signal }) {
   checkBlob(rgb, 'image/png', 'Color frame')
   if(depthEnabled)checkBlob(depth, 'image/png', 'Depth frame')
   checkedSeed(seed)
   const colorUrl = await reference(rgb, signal)
   const depthUrl = depthEnabled?await reference(depth, signal):null
   const identity=await portraitUrl(portrait,signal)
-  const direction=stillDirection({scenePrompt,prompt,hasDepth:!!depthUrl,hasPortrait:!!identity,referenceGuide,lockFraming,camera})
+  const direction=stillDirection({scenePrompt,prompt,replaceBackground,hasDepth:!!depthUrl,hasPortrait:!!identity,referenceGuide,lockFraming,camera})
   const inputs=[[colorUrl,guideStrengths[0],false],[depthUrl,guideStrengths[2]??.8,true],[identity,guideStrengths[1],false]].filter(([url])=>url)
   return submit('/api/qwen-image', {
     mode:'edit',image_url:colorUrl,reference_image_urls:inputs.slice(1).map(i=>i[0]),
