@@ -16,6 +16,26 @@ foreach($folder in @('input','output','temp','user','hf','torch','cuda')){
  New-Item -ItemType Directory -Force -Path "$base/$folder" | Out-Null
 }
 if(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue){throw "ComfyUI port $Port is occupied"}
+# A separate Windows graphics workload can occupy VRAM that a CUDA estimate
+# still treats as available. Keep a margin for transient attention buffers.
+# Measure BEFORE starting the worker so its own weights do not count twice.
+function Get-OnlyRenderReserveGB([double]$UsedMiB, [double]$TotalMiB) {
+    if ($TotalMiB -lt 21000 -or $UsedMiB -lt 0 -or $UsedMiB -gt $TotalMiB) { return 5.5 }
+    $budget = [math]::Ceiling(2.0 * ($UsedMiB / 1024.0 + 1.5)) / 2.0
+    return [math]::Min(10.0,[math]::Max(5.5,$budget))
+}
+if (-not $PSBoundParameters.ContainsKey('ReserveGB')) {
+    try {
+        $gpuRows = @(& nvidia-smi.exe --query-gpu=name,memory.used,memory.total --format=csv,noheader,nounits 2>$null)
+        $gpuLine = $gpuRows | Where-Object { $_ -match 'RTX 4090\s*,' } | Select-Object -First 1
+        if ($gpuLine -match 'RTX 4090\s*,\s*(\d+)\s*,\s*(\d+)\s*$') {
+            $beforeMiB = [double]$Matches[1]
+            $totalMiB = [double]$Matches[2]
+            $ReserveGB = Get-OnlyRenderReserveGB $beforeMiB $totalMiB
+            Write-Host ("Before OnlyRender {0} MiB used of {1} MiB. VRAM reserve {2} GiB." -f $beforeMiB,$totalMiB,$ReserveGB)
+        }
+    } catch { Write-Warning "VRAM inventory unavailable. Using the configured reserve." }
+}
 $env:TEMP="$base/temp";$env:TMP=$env:TEMP;$env:HF_HOME="$base/hf";$env:TORCH_HOME="$base/torch";$env:CUDA_CACHE_PATH="$base/cuda"
 $env:TRITON_CACHE_DIR="$base/torch/triton";$env:TORCHINDUCTOR_CACHE_DIR="$base/torch/inductor"
 $env:PYTHONPATH='';$env:PYTHONDONTWRITEBYTECODE='1'
