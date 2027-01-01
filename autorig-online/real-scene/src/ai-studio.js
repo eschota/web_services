@@ -1,3 +1,5 @@
+import {approvedTake,clearApproval,toggleApproval,prepareStillReview} from './approvals.js'
+import {frameContext,frameReferences,intervalDirection} from './frame-context.js'
 import {createAIQueue} from './ai-queue.js'
 import {createAITimeline} from './ai-timeline.js'
 import * as render from './ai-render.js'
@@ -22,7 +24,9 @@ function aiSignature(doc,frame){
     if(o.kind==='light')item.intensity=sample(o,'intensity',frame)
     objects.push(item)
   }
-  return {v:2,frame,fps:doc.fps,lighting:doc.lighting,lightingRevision:doc.bake?.createdAt??doc.bake?.covered,
+  const resolved=frameContext(doc,frame).view.objects
+  return {v:3,frame,...(doc.guideStrengths?{guideStrengths:doc.guideStrengths}:{}),fps:doc.fps,...(doc.scenePrompt?{scenePrompt:doc.scenePrompt}:{}),
+    ...(resolved.length?{subjectContext:resolved}:{}),lighting:doc.lighting,lightingRevision:doc.bake?.createdAt??doc.bake?.covered,
     camera:{...props(camera,['position','target','lens']),follow:camera.follow,aperture:camera.aperture,manualFocus:camera.manualFocus},
     objects}
 }
@@ -60,7 +64,7 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
     store()
     persistResults()
     ui?.update()
-    if(key.state==='completed'&&key.frame&&active.autoVideo!==false)planVideos()
+    if(key.state==='completed'&&key.frame&&active.autoVideo===true&&approvedTake(active))planVideos()
     receipts?.(key)
   }})
   const still=frame=>active?.aiKeys?.find(k=>k.frame===frame)
@@ -75,7 +79,7 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
     state.exporting=true
     clearHover()
     try{
-      await stage.begin(1280,720)
+      await stage.begin(1792,1008)
       doc.frame=frame
       stage.evaluate()
       const canvas=stage.renderer.domElement
@@ -92,7 +96,7 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
       const depth=png(canvas)
       // toBlob snapshots synchronously. Give the editor back its viewport
       // before PNG encoding and network I/O finish in the background.
-      return Promise.all([rgb,depth]).then(([rgb,depth])=>({rgb,depth}))
+      return Promise.all([rgb,depth,frameReferences(doc,frame)]).then(([rgb,depth,context])=>({rgb,depth,...context,guideStrengths:doc.guideStrengths,width:1792,height:1008}))
     }finally{
       doc.frame=oldFrame
       stage.setPass(oldPass)
@@ -107,6 +111,7 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
     const signature=aiSignature(active,key.frame)
     if(!now&&key.state&&key.state!=='idle'&&key.queuedPrompt===keyText(key)&&
       JSON.stringify(signature)===JSON.stringify(key.signature))return
+    clearApproval(active,key)
     key.queuedPrompt=keyText(key)
     for(const clip of active.aiVideos)if(clip.start===key.frame||clip.end===key.frame){
       if(clip.state!=='idle')queue.cancel(clip)
@@ -141,6 +146,7 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
   }
   function removeKey(frame,already=false){
     if(!already)checkpoint()
+    active.autoVideo=false
     queue.cancel(frame)
     for(const v of active.aiVideos)if(v.start===frame||v.end===frame)queue.cancel(v)
     active.aiKeys=active.aiKeys.filter(k=>k.frame!==frame)
@@ -163,13 +169,18 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
     store();ui.update()
   }
   function video(start,end,mode,automatic=false){
+    if(!approvedTake(active)){
+      if(!automatic)notify('Approve every key image before generating video.')
+      return
+    }
     const a=still(start),b=still(end)
     if(!a?.url||!b?.url||a.state!=='completed'||b.state!=='completed'){
       if(!automatic)notify('Wait for both keyframes to finish.')
       return
     }
     const clip=active.aiVideos.find(v=>v.start===start&&v.end===end)
-    const prompt=a.videoPrompt||[keyText(a),keyText(b),'Continuous natural action. Keep the subject, clothing and setting consistent. No cuts.'].join(' ')
+    const action=a.videoPrompt||[keyText(a),keyText(b),'Continuous natural action. Keep the subject, clothing and setting consistent. No cuts.'].join(' ')
+    const prompt=intervalDirection(active,start,end,action)
     const signature={a:a.digest,b:b.digest,fps:active.fps,start,end,mode,prompt}
     if(clip&&JSON.stringify(clip.signature)===JSON.stringify(signature)&&clip.state!=='idle'){
       if(!automatic&&clip.state==='error')queue.retry(clip)
@@ -187,7 +198,7 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
   function planVideos(){
     clearTimeout(videoTimer)
     videoTimer=setTimeout(()=>{
-      if(!active||active.autoVideo===false||active!==getDoc())return
+      if(!active||active.autoVideo!==true||!approvedTake(active)||active!==getDoc())return
       const keys=active.aiKeys.filter(k=>keyText(k)&&k.frame<=active.end).sort((a,b)=>a.frame-b.frame)
       // Removed or split intervals remain cached by digest, never on the active track.
       const pairs=new Set(keys.slice(1).map((k,i)=>keys[i].frame+'-'+k.frame))
@@ -204,10 +215,22 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
   }
   function retry(frame){
     const key=still(frame)
-    if(key)key.taskId&&key.state==='error'?queue.retry(frame):schedule(key,true)
-    else if(typeof frame==='object')queue.retry(frame)
+    if(key){
+      if(key.taskId&&key.state==='error')queue.retry(frame)
+      else{
+        checkpoint()
+        if(key.state==='completed')key.seed=(Number(key.seed)||1)+1
+        schedule(key,true)
+      }
+    }
+    else if(typeof frame==='object'&&approvedTake(active))queue.retry(frame)
   }
   ui=createAITimeline({timeline,getDoc,seek,setPrompt,removeKey,moveKey,generateVideo:video,retry,
+    reviewKey(frame){
+      const key=still(frame)
+      if(!key||state.exporting)return
+      checkpoint();toggleApproval(active,key);store();ui.update()
+    },
     onVideoMode(start,end,mode){
       const key=still(start)
       if(!key)return
@@ -215,7 +238,7 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
       key.videoMode=key.explicitVideoMode=mode
       store()
     },
-    onAutoVideo(value){checkpoint();active.autoVideo=!!value;store();if(active.autoVideo)planVideos();ui.update()},
+    onAutoVideo(value){if(value&&!approvedTake(active))return;checkpoint();active.autoVideo=!!value;store();if(active.autoVideo)planVideos();ui.update()},
     preview(){
       if(state.loading||state.exporting)return lastPreview||''
       if(!lastPreview||performance.now()-thumbAt>180){lastPreview=preview();thumbAt=performance.now()}
@@ -231,9 +254,8 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
         if(saved&&saved.updatedAt===doc.updatedAt)Object.assign(doc,saved)
       }catch{}
     }
-    doc.autoVideo??=true
+    prepareStillReview(doc)
     queue.attach(doc)
-    if(doc.autoVideo!==false&&doc.aiKeys?.some(k=>k.state==='completed'))planVideos()
     ui.update()
   }
   return {attach,update:()=>ui.update(),invalidate,store,apply(){

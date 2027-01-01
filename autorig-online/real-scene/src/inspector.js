@@ -53,6 +53,7 @@ export function inspector(doc,obj,state,live) {
   if(!obj)return ''
   let content='<div class="subject">'+icon(itemIcon(obj))+'<strong class="ellipsis">'+esc(obj.name)+'</strong><span class="spacer"></span>'+
     bt('rename','pencil','Rename object')+bt('objectMenu','ellipsis','Object menu')+'</div>'
+  if(['character','model','cathedral'].includes(obj.kind))content+='<div id="objectPhotos"></div>'
   if(obj.kind==='camera'){
     const lens=value('lens')
     const focus=live.camera.userData.focusDistance || 1

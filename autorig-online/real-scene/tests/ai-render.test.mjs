@@ -174,3 +174,18 @@ test('a short automatic interval stays on MiniMax H3',async t=>{
   assert.equal(api.calls[0].body.frame_count,124)
   assert.equal(api.calls[0].body.image_url_end,end)
 })
+
+test('the scene portrait is the second Qwen reference and only the last input is depth',async t=>{
+  const api=await fixture(t,[{url:reference(1)},{url:reference(2)},{url:reference(3)},{task_id_string:task}])
+  const scenePrompt='A real stone cathedral, one adult in an opaque black leather stunt suit.'
+  await api.run(api.submitStill({rgb:png('rgb'),depth:png('depth'),portrait:png('portrait'),scenePrompt,prompt:'Kick as the camera crosses the nave.'}))
+  const body=api.calls.at(-1).body
+  assert.equal(body.image_url,reference(1))
+  assert.deepEqual(body.reference_image_urls,[reference(2),reference(3)])
+  assert.match(body.prompt,/<image2> supplies facial identity/)
+  assert.match(body.prompt,/<image3> is the Z-depth/)
+  assert.ok(body.prompt.includes(scenePrompt))
+  assert.match(body.prompt,/camera crosses the nave/)
+  assert.match(body.system_prompt,/cinematographer/)
+})
+

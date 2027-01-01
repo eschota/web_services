@@ -93,6 +93,6 @@ test('stunt camera circles once during the slowed aerial kick and clears the ste
   }
   assert.ok(Math.abs(arc-Math.PI*2)<.03)
   assert.equal(sample(actor,'clip',246).clip,'kick')
-  assert.deepEqual(kickKeys().map(k=>k.frame),[1,150,246,330,450])
+  assert.deepEqual(kickKeys().map(k=>k.frame),[1,150,186,222,246,278,330,450])
 })
 

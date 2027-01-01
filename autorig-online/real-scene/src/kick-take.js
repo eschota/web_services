@@ -1,9 +1,10 @@
+import {setStuntDirections} from './stunt-cues.js'
 import {kickPosition} from './kick.js'
 import {newCamera,clipSettings,trackKey} from './project.js'
 import {MathUtils} from 'three'
 
 const ease=(a,b,x)=>MathUtils.smoothstep(x,a,b)
-export const stuntFrames=[1,150,246,330,450]
+export const stuntFrames=[1,150,186,222,246,278,330,450]
 export function kickTake(doc,actor){
   let camera=doc.objects.find(o=>o.kind==='camera'&&o.kickSubject===actor.id)
   if(!camera){
@@ -53,22 +54,7 @@ export function kickTake(doc,actor){
 }
 
 export function kickKeys(){
-  const identity='Photograph the same adult stunt performer Sura, a 27-year-old woman with black hair, in the exact same fully covered costume. Focused calm expression, lips closed. Gothic cathedral, stained glass and shafts of light. Realistic film photography, full figure. Match the pose, the floor and the entire camera view exactly.'
-  const actions=[
-    'She is running forward with a strong stride.',
-    'She is taking off for a forward jumping kick, knee raised, arms in guard.',
-    'Hold the airborne kick at full extension. The left leg strikes forward at chest height and the right leg folds behind. The performer is suspended above the ground.',
-    'She begins to retract her kick while still suspended in the air.',
-    'The stunt performer has landed, balanced in a fighting stance.'
-  ]
-  const video=[
-    'Track the performer as she accelerates into a sprint and launches forward. The camera glides backwards and to the side, keeping her entire body in frame. A single uninterrupted cinematic take, no cuts.',
-    'She jumps up and drives the left foot forward in a powerful flying kick, right leg bent. Action slows almost to a standstill as the camera orbits halfway around her, from side to back. Stone arches move in parallax. No cuts.',
-    'Continue orbiting around the suspended kick. Her toes stay almost frozen in the air, hair trailing with inertia, the camera travels to the opposite side. Keep the cathedral moving behind her with parallax. No cut.',
-    'Time returns to normal as she withdraws her left leg, lands firmly on the stone floor and takes a stable guarded stance. The camera glides to a halt. No cut.'
-  ]
-  return stuntFrames.map((frame,i)=>({frame,prompt:identity+' '+actions[i],videoPrompt:video[i]
-    ?video[i]+' Same woman and costume, natural anatomy, no other people, no dialogue.':undefined,
-    videoMode:'minimax',seed:367107}))
+  const doc={aiKeys:stuntFrames.map(frame=>({frame,seed:367107}))}
+  setStuntDirections(doc)
+  return doc.aiKeys
 }
-

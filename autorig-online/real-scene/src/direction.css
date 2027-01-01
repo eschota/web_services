@@ -1,0 +1,20 @@
+#direction-bar{min-width:0;flex:0 1 480px;display:flex;justify-content:center}
+#scene-direction{min-width:0;display:flex;align-items:center;gap:8px;height:32px;padding:3px 10px;border:1px solid #414147;background:#222328;color:#dadade;font-size:12px}
+#scene-direction img{height:24px;width:24px;object-fit:cover;border-radius:4px}
+#scene-direction .icon{height:14px;width:14px;flex:none}
+#scene-direction small{font-size:11px;color:#a3a5ad;max-width:260px}
+#modal:has(#direction-form){width:min(690px,94vw)}
+.direction-row{display:flex;align-items:center;gap:12px}
+.direction-row{justify-content:space-between;margin:16px 0 8px}
+.direction-row button{font-size:12px;color:var(--accent)}
+#scene-story{font:13px/1.55 Inter,Segoe UI,sans-serif;display:block;padding:12px;resize:vertical;width:100%;min-height:130px;max-height:42vh;border:1px solid #474950;border-radius:7px;background:#17181b;color:#eee}
+#scene-story:focus{outline:1px solid var(--accent)}
+#direction-info{min-height:18px;margin-top:9px;font-size:12px}
+@media(max-width:1150px){#scene-direction small{display:none}#direction-bar{flex-basis:auto}}
+@media(max-width:830px){#scene-direction span,#scene-direction .icon:last-child{display:none}#scene-direction{padding:4px 7px}}
+
+
+.guide-strengths{display:flex;gap:16px;margin:13px 0;flex-wrap:wrap}
+.guide-strengths label{display:flex;flex:1;min-width:142px;align-items:center;gap:7px;white-space:nowrap;color:#cdcdd4;font-size:11px}
+.guide-strengths input{flex:1;min-width:35px;max-width:140px;accent-color:var(--accent)}
+.guide-strengths output{font-size:11px;font-variant-numeric:tabular-nums;color:#ffb478}

@@ -1,3 +1,4 @@
+import {frameContext} from './frame-context.js'
 import { Vector3 } from 'three'
 import { download, notify } from './ui.js'
 
@@ -28,7 +29,7 @@ export async function exportBlocking(stage, project){
         })
         return {id,joints}
       })
-      frames.push({frame:f,seconds:compact((f-1)/project.fps),camera:{
+      frames.push({frame:f,context:frameContext(project,f).view,seconds:compact((f-1)/project.fps),camera:{
         world:camera.matrixWorld.toArray().map(compact),
         projection:camera.projectionMatrix.toArray().map(compact),
         position:xyz(camera.position),focalLength:compact(camera.getFocalLength()),
@@ -42,6 +43,7 @@ export async function exportBlocking(stage, project){
     const payload={
       format:'RealScene.Blocking/1',name:project.name,rate:project.fps,size,
       coordinates:'Three.js Y up, metres. Column-major matrices. Joints use world X Y Z and projected U V, top left origin.',
+      references:project.objects.filter(o=>o.context).map(o=>({id:o.id,name:o.name,context:o.context})),
       camera:project.activeCamera,actors:actors.map(({id,name,joints})=>({id,name,joints})),frames
     }
     download(new Blob([JSON.stringify(payload)],{type:'application/json'}),project.name+'.blocking.json')

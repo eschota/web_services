@@ -1,3 +1,4 @@
+import {stillDirection,cinemaSystem} from './identity.js'
 // The editor shares AutoRig's same-origin Nodes API. A source URL is a future
 // output address, so only the status endpoint can mark a task complete.
 const MIN_REQUEST_GAP = 1100
@@ -129,22 +130,34 @@ async function submit(path, body, signal) {
   return { id }
 }
 
-export async function submitStill({ rgb, depth, prompt = '', seed = 0, signal }) {
+const portraits=new WeakMap()
+async function portraitUrl(blob,signal){
+  if(!blob)return null
+  checkBlob(blob,'image/png','Identity portrait')
+  let hit=portraits.get(blob)
+  if(!hit||Date.now()-hit.time>5*3600000){
+    hit={time:Date.now(),request:reference(blob)}
+    portraits.set(blob,hit)
+    hit.request.catch(()=>portraits.delete(blob))
+  }
+  const url=await hit.request
+  signal?.throwIfAborted()
+  return url
+}
+export async function submitStill({ rgb, depth, portrait, scenePrompt='', referenceGuide='',guideStrengths=[1,1,1], width=1280,height=720,prompt = '', seed = 0, signal }) {
   checkBlob(rgb, 'image/png', 'Color frame')
   checkBlob(depth, 'image/png', 'Depth frame')
   checkedSeed(seed)
   const colorUrl = await reference(rgb, signal)
+  const identity=await portraitUrl(portrait,signal)
   const depthUrl = await reference(depth, signal)
-  const direction = [
-    'Rephotograph image 1 as a photorealistic live-action cinematic still.',
-    'Preserve the original camera, focal length, framing, perspective, subject identity, pose, clothing and lighting.',
-    'Image 2 is the Z-depth map of image 1. Use it only for spatial guidance, occlusion and depth ordering.',
-    'Keep the colors and all visible surfaces from image 1. Keep the same people, outfit, props and composition.',
-    String(prompt).trim(),
-  ].filter(Boolean).join(' ')
+  const direction=stillDirection({scenePrompt,prompt,hasPortrait:!!identity,referenceGuide})
   return submit('/api/qwen-image', {
-    mode: 'edit', image_url: colorUrl, reference_image_urls: [depthUrl],
-    prompt: direction, prompt_translate: false, width: 1280, height: 720, seed, wait_seconds: 0,
+    mode:'edit',image_url:colorUrl,reference_image_urls:[identity,depthUrl].filter(Boolean),
+    system_prompt:cinemaSystem,
+    reference_strengths:identity?guideStrengths:[guideStrengths[0],guideStrengths[2]],
+    reference_attenuate:identity?[false,false,true]:[false,true],
+    prompt: direction, prompt_translate: false, width, height, seed, wait_seconds: 0,
   }, signal)
 }
 

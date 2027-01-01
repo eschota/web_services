@@ -96,16 +96,23 @@ export function listTracks(project) {
     add(obj,'target',obj.name+' · Target','camera')
     add(obj,'lens','Focal length','lens')
   }
+  const photos=obj=>{
+    if(!obj.context?.photos?.length&&!obj.context?.prompt&&!obj.context?.keys?.length)return
+    const keys=(obj.context.keys||[]).map(k=>({frame:k.frame,interpolation:'step',value:k.choice}))
+    rows.push({id:obj.id+'|references',obj,prop:'references',name:obj.name+' · References',kind:'model',keys})
+  }
   const cameras=project.objects.filter(o=>o.kind==='camera')
   cameras.filter(o=>o.id===project.activeCamera).forEach(cameraTracks)
   for(const obj of project.objects.filter(o=>o.kind==='character')) {
     add(obj,'clip',obj.name+' · Motion','motion')
+    photos(obj)
     for(const name of Object.keys(obj.bones)) add(obj,'bone/'+name,name,'pose')
     add(obj,'transform',obj.name+' · Transform','pose')
   }
   cameras.filter(o=>o.id!==project.activeCamera).forEach(cameraTracks)
   for(const obj of project.objects.filter(o=>!['camera','character'].includes(o.kind))) {
     add(obj,'transform',obj.name,obj.kind==='light'?'lights':'model')
+    photos(obj)
     if(obj.kind==='light') add(obj,'intensity',obj.name+' · Power','lights')
   }
   return rows

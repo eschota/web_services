@@ -213,7 +213,7 @@ export function createAIQueue({
         })
         if (!usable(job)) return
         if (!buffers?.rgb || !buffers.depth) throw new Error('Both RGB and depth captures are required.')
-        request = () => render.submitStill({ rgb: buffers.rgb, depth: buffers.depth, prompt, seed, signal })
+        request = () => render.submitStill({ rgb: buffers.rgb, depth: buffers.depth, portrait: buffers.portrait, scenePrompt: buffers.scenePrompt, referenceGuide:buffers.referenceGuide,guideStrengths:buffers.guideStrengths,width:buffers.width,height:buffers.height,prompt, seed, signal })
       }
       const submitted = await submit(() => usable(job) ? request() : null)
       if (!usable(job)) return

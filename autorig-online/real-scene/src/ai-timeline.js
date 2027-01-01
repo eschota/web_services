@@ -1,5 +1,6 @@
+import {approved,approvedTake} from './approvals.js'
 import {
-  ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, Film, Image, ImagePlus,
+  Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, Film, Image, ImagePlus,
   Link2, LoaderCircle, Maximize2, Pause, Play, RefreshCw, Sparkles, Trash2, createElement,
 } from 'lucide'
 import './ai-timeline.css'
@@ -49,7 +50,7 @@ function syncLabel(node, value) {
 }
 
 export function createAITimeline({
-  timeline, getDoc, seek, setPrompt, removeKey, moveKey, generateVideo, retry, preview, onAutoVideo, onVideoMode,
+  timeline, getDoc, seek, setPrompt, removeKey, moveKey, generateVideo, retry, preview, reviewKey, onAutoVideo, onVideoMode,
 }) {
   const ruler = timeline.querySelector('.tl-ruler')
   const windowRange = timeline.querySelector('.tl-overview-window')
@@ -75,6 +76,7 @@ export function createAITimeline({
   input.autocomplete = 'off'
   input.setAttribute('aria-label', 'AI prompt at current frame')
   const apply = button(compose, 'rat-apply', ImagePlus, 'Add an AI key at this frame', 'Add key')
+  const accept=button(compose,'rat-approve',Check,'Approve keyframe for video')
   const redo = button(compose, 'rat-retry', RefreshCw, 'Regenerate this image')
   const remove = button(compose, 'rat-remove', Trash2, 'Delete this AI key')
 
@@ -88,6 +90,7 @@ export function createAITimeline({
   icon(videoRail, Film)
   element(videoRail, 'span', 'rat-title', 'AI video')
   const auto = button(videoRail, 'rat-auto', null, 'Generate video when adjacent images are ready', 'Auto')
+  const approvals=element(videoRail,'span','rat-approved-count')
   const mode = element(videoRail, 'select', 'rat-mode')
   mode.setAttribute('aria-label', 'AI video model')
   mode.add(new Option('MiniMax H3', 'minimax'))
@@ -215,6 +218,7 @@ export function createAITimeline({
       const marker = button(keyLane, 'rat-key', null, [String(key.frame), key.prompt, key.error].filter(Boolean).join(' · '))
       marker.dataset.frame = key.frame
       marker.dataset.status = progress(key)
+      marker.classList.toggle('rat-approved',approved(key))
       if (key.url || key.previousUrl || key.guideThumb) {
         const pic = element(marker, 'img', 'rat-key-thumb')
         pic.alt = ''
@@ -232,8 +236,12 @@ export function createAITimeline({
       const segment = {start: a.frame, end: b.frame}
       const action = button(videoLane, 'rat-segment', Film, 'Generate video · ' + interval(segment), 'Generate')
       action.dataset.generate = interval(segment)
-      action.disabled = !complete(a) || !complete(b)
-      if (action.disabled) label(action, 'Both key images must be ready · ' + interval(segment))
+      action.disabled = !approvedTake(getDoc()) || !complete(a) || !complete(b)
+      if(action.disabled){
+        label(action,'Awaiting keyframe approval · '+interval(segment))
+        const caption=action.querySelector('.rat-caption')
+        if(caption)caption.textContent='Review'
+      }
       bars.push({bar: action, item: segment})
     }
     for (const clip of clips) {
@@ -410,7 +418,7 @@ export function createAITimeline({
       c.state !== 'idle' && keys.some((k, i) => k.frame === c.start && keys[i + 1]?.frame === c.end)
     ).sort((a, b) => a.start - b.start)
     const nextSig = JSON.stringify([doc.end, doc.fps,
-      keys.map(k => [k.frame, k.prompt, k.state, k.url, k.previousUrl, k.error,!!k.guideThumb]),
+      keys.map(k => [k.frame, k.prompt, k.state, k.url, k.previousUrl, k.error,!!k.guideThumb,approved(k)]),
       clips.map(c => [c.start, c.end, c.mode, c.prompt, c.state, c.url, c.error])])
     if (signature !== nextSig) {
       signature = nextSig
@@ -425,8 +433,18 @@ export function createAITimeline({
     redo.disabled = !key?.prompt || working(key)
     remove.disabled = !key
     apply.hidden = !!key
-    auto.setAttribute('aria-pressed', String(doc.autoVideo !== false))
-    auto.hidden = !onAutoVideo
+    const ready=approvedTake(doc)
+    accept.disabled=!key?.url||key.state!=='completed'
+    accept.hidden=!key
+    accept.setAttribute('aria-pressed',String(approved(key)))
+    label(accept,approved(key)?'Withdraw keyframe approval':'Approve keyframe for video')
+    auto.setAttribute('aria-pressed', String(doc.autoVideo===true))
+    auto.hidden = !onAutoVideo||!ready
+    approvals.textContent=keys.filter(approved).length+' / '+keys.length
+    approvals.hidden=ready
+    approvals.title='Approve each finished key image to enable video rendering.'
+    mode.hidden=!ready
+    renderClip.hidden=!ready
     const pair = intervalAt(f)
     const pairId = pair ? interval(pair) : ''
     lastModePair = pairId
@@ -434,7 +452,7 @@ export function createAITimeline({
     mode.title = mode.selectedOptions[0]?.textContent || ''
     mode.disabled = !pair
     const existing = clips.find(c => interval(c) === pairId)
-    renderClip.disabled = !pair || !complete(byFrame(pair.start)) || !complete(byFrame(pair.end)) || working(existing)
+    renderClip.disabled = !ready || !pair || !complete(byFrame(pair.start)) || !complete(byFrame(pair.end)) || working(existing)
     label(renderClip, pair ? 'Generate video · ' + pairId + ' · ' + mode.title : 'Add two AI keys to generate video')
     moveCursor()
     updatePreview(doc)
@@ -461,6 +479,7 @@ export function createAITimeline({
     if (input.value.trim()) commitPrompt()
     else input.focus()
   })
+  on(accept,'click',()=>invoke(()=>reviewKey?.(frame())))
   on(redo, 'click', () => {
     const current = frame()
     commitPrompt()
@@ -494,7 +513,7 @@ export function createAITimeline({
     jump(pair.start, pair)
     invoke(() => generateVideo(pair.start, pair.end, model))
   })
-  on(auto, 'click', () => invoke(() => onAutoVideo?.(getDoc().autoVideo === false)))
+  on(auto, 'click', () => invoke(() => onAutoVideo?.(getDoc().autoVideo!==true)))
   let dragging=null,ignoreClick=false
   on(keyLane,'pointerdown',e=>{
     const marker=e.target.closest('[data-frame]')
@@ -540,6 +559,7 @@ export function createAITimeline({
     const item = bars.find(entry => entry.bar === target)?.item
     if (!item) return
     if (target.dataset.generate || failed(item)) {
+      if(!approvedTake(getDoc()))return
       const model = currentMode(item)
       jump(item.start, item)
       invoke(() => generateVideo(item.start, item.end, model))

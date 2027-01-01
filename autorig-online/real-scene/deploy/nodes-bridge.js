@@ -1,3 +1,4 @@
+import {stillDirection,cinemaSystem} from '../src/identity.js'
 export function checkedReference(source) {
   const url = new URL(source);
   if (url.origin !== location.origin || !/^\/renderfin\/render\/real-scene\/[a-f0-9]{48}\.(png|mp4)$/.test(url.pathname) ||
@@ -14,39 +15,70 @@ function mediaNode(id, y, source) {
 
 function shots(graph,data){
   const points=data.frames
-  if(points.length<2 || points.length>12 || points.length!==data.times?.length)throw Error('Choose 2 to 12 keyframes.')
-  const links=graph.links
-  const connect=(from,output,to,input)=>links.push({from,output,to,input})
+  if(points.length<1 || points.length>12 || points.length!==data.times?.length)throw Error('Choose 1 to 12 keyframes.')
+  const connect=(from,output,to,input)=>graph.links.push({from,output,to,input})
   const source=i=>data.photo?'photo_'+i:'guide_'+i
   const socket=data.photo?'image_url_string':'value'
+  const directions=data.prompt.split('\n').filter(Boolean)
+  const addText=(id,x,y,value)=>graph.nodes.push({id,kind:'input',entity_type:'text',x,y,value,params:{}})
+  const combine=(id,x,y,inputs)=>{
+    graph.nodes.push({id,kind:'service',service:'text_join',x,y,params:{_display_mode:'medium'}})
+    inputs.filter(Boolean).forEach((from,i)=>connect(from,'value',id,'text_'+(i+1)))
+  }
+  const sceneNode=data.scenePrompt?'scene_direction':null
+  if(sceneNode)addText(sceneNode,30,24,data.scenePrompt)
+  const photos=new Map()
   for(let i=0;i<points.length;i++){
-    const y=i*(data.depths?.length?900:540)+40
+    const y=440+i*1040
     const id='guide_'+i
-    graph.nodes.push(mediaNode(id,y,points[i]))
+    const ctx=data.contexts?.[i]||{}
+    const camera=ctx.view?.camera
+    const portrait=data.portraits?.[i]||data.portrait
+    const profile=ctx.view?.objectPrompt
+    const prompt=data.stillPrompts?.[i]||ctx.view?.framePrompt||'Keep the specified pose and framing.'
+    addText('cue_'+i,30,y,prompt)
+    if(profile)addText('objects_'+i,30,y+342,profile)
+    graph.nodes.push({...mediaNode(id,y,points[i]),x:910})
     if(data.photo){
-      const prompt=['Convert the supplied 3D blocking into a cinematic live-action still. Match the crop, camera, pose, clothing and lighting of image 1.',
-        data.depths?.[i]?'Use image 2 only as a depth guide for shape and occlusion.':'',data.stillPrompts?.[i]||''].join(' ')
-      graph.nodes.push({id:source(i),kind:'service',service:'qwen_image',x:490,y,
-        params:{mode:'edit',width:1280,height:720,prompt, prompt_translate:false, _display_mode:'medium'}})
+      const direction=stillDirection({prompt:'Match the following frame cue.',hasPortrait:!!portrait,referenceGuide:ctx.guide||''})
+      const weights=ctx.view?.guideStrengths||[1,1,1]
+      const lens=camera?' Match the '+Number(camera.lens).toFixed(1)+' mm lens of the guide.':''
+      addText('layout_'+i,30,y+649,direction+ lens)
+      combine('frame_text_'+i,468,y,['layout_'+i,sceneNode,profile?'objects_'+i:null,'cue_'+i])
+      graph.nodes.push({id:source(i),kind:'service',service:'qwen_image',x:1390,y,
+        params:{mode:'edit',width:1792,height:1008,rs_1:weights[0],rs_2:portrait?weights[1]:weights[2],rs_3:weights[2],system_prompt:cinemaSystem,prompt_translate:false,_display_mode:'medium'}})
+      connect('frame_text_'+i,'answer_string',source(i),'prompt')
       connect(id,'value',source(i),'image')
+      if(portrait){
+        if(!photos.has(portrait)){
+          const key='views_'+i
+          graph.nodes.push({...mediaNode(key,y+534,portrait),x:468})
+          photos.set(portrait,key)
+        }
+        connect(photos.get(portrait),'value',source(i),'reference_2')
+      }
       if(data.depths?.[i]){
-        graph.nodes.push(mediaNode('depth_'+i,y+416,data.depths[i]))
-        connect('depth_'+i,'value',source(i),'reference_2')
-      }else if(i)connect(source(0),'image_url_string',source(i),'reference_2')
+        graph.nodes.push({...mediaNode('depth_'+i,y+478,data.depths[i]),x:910})
+        connect('depth_'+i,'value',source(i),portrait?'reference_3':'reference_2')
+      }
     }
-    if(i===0)continue
-    const frames=Math.max(124,Math.min(362,Math.round((data.times[i]-data.times[i-1])*24)))
+    if(i===0||data.approvedForVideo!==true)continue
+    const count=Math.max(124,Math.min(362,Math.round((data.times[i]-data.times[i-1])*24)))
     const clip='take_'+i
-    const description=data.prompt.split('\n').filter(Boolean)
-    graph.nodes.push({id:clip,kind:'service',service:'video',x:data.photo?960:520,y:y-420,
-      params:{frame_count:frames,_frames_auto:false,width:832,height:468,prompt_translate:false,
-        prompt:description[i-1] || description[0] || 'Natural continuous motion between the provided first and final frame.',
-        checkpoint:'h3ErosMax_beta5_3185144.safetensors',_display_mode:'medium'}})
+    const name='action_'+i
+    addText(name,1390,y-430,directions[i-1]||directions[0]||'Continuous camera movement.')
+    const movingText='motion_text_'+i
+    combine(movingText,1870,y-875,[name,sceneNode,data.contexts?.[i-1]?.view?.objectPrompt?'objects_'+(i-1):null,
+      profile?'objects_'+i:null,'cue_'+(i-1),'cue_'+i])
+    graph.nodes.push({id:clip,kind:'service',service:'video',x:2310,y:y-795,params:{
+      frame_count:count,_frames_auto:false,width:832,height:468,prompt_translate:false,
+      checkpoint:'h3ErosMax_beta5_3185144.safetensors',_display_mode:'medium'}})
+    connect(movingText,'answer_string',clip,'prompt')
     connect(source(i-1),socket,clip,'image')
     connect(source(i),socket,clip,'image_url_end')
   }
-  if(points.length>2){
-    graph.nodes.push({id:'assembly',kind:'service',service:'video_merge',x:data.photo?1460:985,y:150,params:{}})
+  if(points.length>2&&data.approvedForVideo===true){
+    graph.nodes.push({id:'assembly',kind:'service',service:'video_merge',x:2770,y:460,params:{}})
     for(let i=1;i<points.length;i++)connect('take_'+i,'video_url_string','assembly','video_'+i)
   }
   return graph

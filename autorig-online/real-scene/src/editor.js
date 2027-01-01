@@ -1,3 +1,7 @@
+import {approvedTake} from './approvals.js'
+import {mountObjectPhotos} from './object-photos.js'
+import {contextAt,setContextKey,removeContextKey} from './object-context.js'
+import {directionLabel,openDirection,setStuntDirections} from './direction.js'
 import {createVideoStudio} from './ai-studio.js'
 import {kickTake,kickKeys} from './kick-take.js'
 import {installGarmentHover} from './garment-hover.js'
@@ -37,7 +41,7 @@ const current=()=>obj(state.selected)
 const canvas=$('#screen')
 const region=$('#viewport')
 const dialog=$('#modal')
-let engine, timeline, ai
+let engine, timeline, ai, objectPhotos
 const track=id=>listTracks(doc).find(t=>t.id===id)
 const selection=()=>state.selected+'|'+state.prop
 const passes={beauty:'Beauty',clay:'Clay',depth:'Depth',normals:'Normals',ids:'Object ID',pose:'Pose'}
@@ -101,6 +105,7 @@ function refreshFields(){
   const focus=$('#focusValue')
   if(focus)focus.textContent=engine.camera.userData.focusDistance.toFixed(2)
   const o=current()
+  objectPhotos?.update()
   if(!o||state.tab==='light')return
   for(const field of $('#inspector').querySelectorAll('[data-set]')){
     if(field===document.activeElement && !state.playing)continue
@@ -137,6 +142,7 @@ function applyMaterials(o){
   return items
 }
 function showInspector(){
+  objectPhotos?.dispose();objectPhotos=null
   const o=current()
   const container=$('#inspector')
   const scroll=container.parentElement.scrollTop
@@ -144,6 +150,9 @@ function showInspector(){
   $('#tabs').innerHTML=bt('objectTab','sliders-horizontal','Inspector','Inspector',state.tab==='object'?'hot':'')+
     bt('lightTab','sun','Lighting','Lighting',state.tab==='light'?'hot':'')
   container.innerHTML=inspector(doc,o,state,engine)
+  if($('#objectPhotos'))objectPhotos=mountObjectPhotos($('#objectPhotos'),o,{
+    frame:()=>doc.frame,checkpoint,refresh(){mark();showTimeline();renderIcons()}
+  })
   const live=engine.findRuntime(o?.id)
   const sockets=live?.sockets
   if(live?.variants && $('#variant-panel'))live.variants.mount($('#variant-panel'),{
@@ -184,6 +193,7 @@ function outliner(){
     '<div class="ellipsis copy"><span class="name ellipsis">'+esc(doc.name)+'</span><small>'+doc.end+' frames · '+doc.fps+' fps</small></div></button>'
 }
 function top(){
+  $('#direction-bar').innerHTML=directionLabel(doc)
   $('#project').innerHTML='<button data-do="project"><span class="ellipsis">'+esc(doc.name)+'</span>'+icon('chevron-down')+'</button><span class="save-dot">'+(state.dirty?'Edited':doc.updatedAt?'Saved':'')+'</span>'
   $('#history').innerHTML=bt('undo','undo-2','Undo (Ctrl+Z)')+bt('redo','redo-2','Redo (Ctrl+Y)')
   $('#actions').innerHTML=bt('save','save','Save scene (Ctrl+S)','Save','soft')+bt('record','circle','Record video','Record','primary')
@@ -326,6 +336,12 @@ function addKey(id,f){
   const t=track(id)
   if(!t)return
   checkpoint()
+  if(t.prop==='references'){
+    const at=contextAt(t.obj,f)
+    setContextKey(t.obj,f,at.choice,at.prompt)
+    state.prop='references'
+    showTimeline();objectPhotos?.update();return
+  }
   if(t.obj.static && t.prop==='transform'){clearBake();t.obj.static=false}
   putKey(t.obj,t.prop,f,valueFor(t.obj,t.prop))
   state.prop=t.prop
@@ -353,8 +369,14 @@ function initTimeline(){
     setEnd:end=>{checkpoint();doc.end=Math.min(9000,end);seek(doc.frame);refresh()},
     selectTrack:id=>{const t=track(id);if(t)selectObject(t.obj.id,t.prop)},
     addKey,
-    deleteKey:(id,f)=>adjustKey(id,f,(t,k)=>{t.keys.splice(t.keys.indexOf(k),1);if(!t.keys.length)setBase(t.obj,t.prop,k.value)}),
+    deleteKey:(id,f)=>adjustKey(id,f,(t,k)=>{if(t.prop==='references'){removeContextKey(t.obj,f);return}t.keys.splice(t.keys.indexOf(k),1);if(!t.keys.length)setBase(t.obj,t.prop,k.value)}),
     moveKey:(id,f,to,duplicate)=>adjustKey(id,f,(t,k)=>{
+      if(t.prop==='references'){
+        const value=contextAt(t.obj,f)
+        if(!duplicate)removeContextKey(t.obj,f)
+        setContextKey(t.obj,to,value.choice,value.prompt)
+        return
+      }
       if(!duplicate)t.keys.splice(t.keys.indexOf(k),1)
       putKey(t.obj,t.prop,to,k.value)
       t.keys.find(x=>x.frame===to).interpolation=k.interpolation
@@ -686,7 +708,7 @@ function removeCurrent(){
   engine.evaluate()
 }
 const menus={
-  project:[['renameProject','pencil','Rename scene'],['new','file-plus-2','New scene'],['scenes','folder-open','Open scene'],['duplicateScene','copy','Duplicate scene'],['template','church','Empty cathedral'],null,['save','save','Save scene'],['exportUnity','box','Export to Unity'],['unityTools','download','Unity bridge'],['help','circle-help','Keyboard shortcuts']],
+  project:[['renameProject','pencil','Rename scene'],['freshTake','clapperboard','New take from this scene'],['new','file-plus-2','New scene'],['scenes','folder-open','Open scene'],['duplicateScene','copy','Duplicate scene'],['template','church','Empty cathedral'],null,['save','save','Save scene'],['exportUnity','box','Export to Unity'],['unityTools','download','Unity bridge'],['help','circle-help','Keyboard shortcuts']],
   add:[['autorig','link','Import AutoRig task'],['addCharacter','users-round','Import character'],['import','box','Import model'],['cameraFromView','video','Camera from view'],['point','lightbulb','Point light'],null,['cathedral','church','Cathedral'],['cube','box','Cube'],['sphere','circle','Sphere'],['floor','grid-2x2','Ground plane']],
   objectMenu:[['rename','pencil','Rename'],['duplicate','copy','Duplicate'],['frame','focus','Frame selection'],['remove','trash-2','Remove from scene']]
 }
@@ -698,6 +720,37 @@ async function action(command,button,event){
   if(state.baking&&!['cancelBake','fullscreen'].includes(type))throw Error('Finish or cancel the lightmap bake first.')
   if(menus[type])return popup(button,menus[type])
   switch(type){
+    case 'freshTake':{
+      playPause(false)
+      if(state.dirty)await save(false)
+      return askName('New take',doc.name+' · New take',async name=>{
+        doc.id=uid()
+        doc.name=name
+        delete doc.updatedAt
+        doc.aiKeys=[];doc.aiVideos=[];doc.aiCache=[]
+        history.length=0;future.length=0
+        ai.attach(doc,false)
+        refresh()
+        await save()
+      })
+    }
+    case 'direction':{
+      playPause(false)
+      hideWardrobe()
+      return openDirection(doc,async({scenePrompt,preset,guideStrengths})=>{
+        checkpoint()
+        doc.scenePrompt=scenePrompt
+        doc.guideStrengths=guideStrengths
+        if(preset){
+          if(!doc.aiKeys.length)doc.aiKeys=kickKeys().filter(k=>k.frame===doc.frame)
+          setStuntDirections(doc)
+        }
+        mark()
+        ai.apply()
+        top();outliner();showTimeline();renderIcons()
+        notify('Scene prompt updated · '+doc.aiKeys.length+' keys')
+      })
+    }
     case 'autorig':return showAutoRigTasks({onImport:file=>importObjects([file],'character')})
     case 'passes':return popup(button,[...Object.entries(passes).map(([id,name])=>['pass:'+id,id===engine.pass?'check':'layers',name]),null,['blocking','download','Camera & pose data']])
     case 'pass':engine.setPass(id);toolbar();refreshFields();return
@@ -721,6 +774,7 @@ async function action(command,button,event){
       try{await exportBlocking(engine,doc)}finally{state.exporting=false}
       return
     case 'motionTransfer':
+      if(!approvedTake(doc))return notify('Approve your key images before transferring motion.')
       playPause(false)
       return showMotionTransfer(engine,doc,flag=>{state.exporting=flag;if(!flag){debug();refresh()}})
     case 'open':return leaveScene(async()=>loadScene(await api('scenes/'+id)))
@@ -855,7 +909,7 @@ async function action(command,button,event){
       doc.aiKeys.sort((a,b)=>a.frame-b.frame)
       ai.apply()
       showTimeline()
-      notify('Five AI keyframes · RGB + Z-depth')
+      notify(doc.aiKeys.length+' AI keyframes · RGB + object references + Z-depth')
       return
     }
     case 'prayerTake':{

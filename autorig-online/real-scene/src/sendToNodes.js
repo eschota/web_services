@@ -74,12 +74,15 @@ async function transfer(payload) {
     const data = await payload;
     if (target.closed) throw new Error('The new Nodes tab was closed.');
     const media = {};
-    for (const key of ['image', 'video', 'blob']) {
+    for (const key of ['image', 'video', 'blob', 'portrait']) {
       if (data[key]) media[key] = await mediaReference(data[key]);
     }
     if(data.frames){
       media.frames=[]
       media.depths=[]
+      media.portraits=[]
+      media.contexts=[]
+      const seen=new Map()
       for(const [i,frame] of data.frames.entries()){
         if(target.closed)throw new Error('The loading tab was closed.')
         if(target.location.href===waiting.href){
@@ -88,6 +91,9 @@ async function transfer(payload) {
         }
         media.frames.push(await mediaReference(checkedMedia(frame.rgb||frame,'image')))
         if(frame.depth)media.depths.push(await mediaReference(checkedMedia(frame.depth,'image')))
+        if(frame.portrait&&!seen.has(frame.portrait))seen.set(frame.portrait,await mediaReference(checkedMedia(frame.portrait,'image')))
+        media.portraits.push(seen.get(frame.portrait)||null)
+        media.contexts.push({view:frame.view,guide:frame.referenceGuide||''})
       }
     }
     if(target.closed || target.location.href!==waiting.href){
@@ -123,8 +129,8 @@ export function sendToNodes(blobOrPromise, filename = 'Real Scene.png') {
   return transfer(Promise.resolve(blobOrPromise).then(blob => ({ filename, blob: checkedMedia(blob) })));
 }
 
-export function sendShotsToNodes({frames, times, prompt, filename, photo, stillPrompts}){
-  return transfer(Promise.resolve(frames).then(items=>({frames:items,times,prompt,filename,photo,stillPrompts})))
+export function sendShotsToNodes({frames, times, prompt, filename, photo, stillPrompts, scenePrompt, portrait, approvedForVideo=false}){
+  return transfer(Promise.all([frames,portrait]).then(([items,portrait])=>({frames:items,times,prompt,filename,photo,stillPrompts,scenePrompt,portrait,approvedForVideo})))
 }
 
 export function sendBlockingToNodes({ image, video, prompt = '', channel = 'pose', frameCount = 97, photo = false,

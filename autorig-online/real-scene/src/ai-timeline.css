@@ -308,3 +308,8 @@
   :root:has(#timeline.rs-ai-enabled:not(.rs-ai-folded)) { --timeline-height: 224px; }
   #timeline.rs-ai-enabled { --rat-input: 30px; --rat-key: 31px; --rat-clips: 24px; }
 }
+
+.rat-approved-count{margin-left:auto;color:#babfc9;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;padding-right:4px}
+.rat-strip .rat-key.rat-approved{border-color:#65c99d}
+.rat-strip .rat-key.rat-approved::before{content:'✓';position:absolute;z-index:2;right:1px;top:0;padding:0 3px;border-radius:3px;color:#caffdd;background:#153827}
+.rat-strip .rat-approve[aria-pressed=true]{color:#71dfaf!important;background:#17392b!important;border-color:#347c58!important}
