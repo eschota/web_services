@@ -1,7 +1,7 @@
 import {approved,approvedTake} from './approvals.js'
 import {
   ListX, Check, SlidersHorizontal, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, Film, Image, ImagePlus,
-  Link2, ListVideo, LoaderCircle, Maximize2, Pause, Play, RefreshCw, Sparkles, Trash2, createElement,
+  Link2, ListVideo, LoaderCircle, Maximize2, Minimize2, Pause, Play, RefreshCw, Sparkles, Trash2, createElement,
 } from 'lucide'
 import './ai-timeline.css'
 
@@ -848,10 +848,23 @@ export function createAITimeline({
       update()
     }
   })
-  on(expand, 'click', () => {
-    if (document.fullscreenElement === monitor) document.exitFullscreen().catch(handleError)
-    else monitor.requestFullscreen?.().catch(handleError)
-  })
+  // Embedded browsers may accept requestFullscreen without expanding
+  // the element. Use the editor's viewport so controls and audio stay live.
+  let theatre=false
+  function setTheatre(value){
+    theatre=value
+    timeline.classList.toggle('rat-theatre', value)
+    expand.setAttribute('aria-pressed',String(value))
+    label(expand,value?'Exit full-screen preview (Esc)':'Full-screen preview')
+    expand.replaceChildren(createElement(value?Minimize2:Maximize2))
+  }
+  on(expand, 'click', () => setTheatre(!theatre))
+  if(document.addEventListener)document.addEventListener('keydown',event=>{
+    if(!theatre||event.key!=='Escape')return
+    event.preventDefault()
+    event.stopPropagation()
+    setTheatre(false)
+  },{capture:true,signal:controller.signal})
   for (const media of [...players, image]) {
     on(media, 'error', () => {
       if (media === standby) {
@@ -904,7 +917,7 @@ export function createAITimeline({
       video.load()
       strip.remove()
       monitor.remove()
-      timeline.classList.remove('rs-ai-enabled', 'rs-ai-folded')
+      timeline.classList.remove('rs-ai-enabled', 'rs-ai-folded', 'rat-theatre')
     },
   }
 }

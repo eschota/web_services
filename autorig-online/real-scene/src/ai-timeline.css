@@ -316,3 +316,15 @@
 .rat-strip .rat-clear-queue { width:auto; gap:3px; color:var(--rat-amber); padding:0 5px; font-variant-numeric:tabular-nums }
 .rat-strip .rat-clear-queue:hover { color:#ff967d; background:#512f28 }
 .rat-strip .rat-clear-queue[hidden] { display:none }
+
+#timeline.rs-ai-enabled.rat-theatre { z-index:98; overflow:visible; }
+#timeline.rat-theatre .rat-monitor {
+  position:fixed; inset:0; grid-area:auto; z-index:110;
+  width:100vw; height:100dvh; background:#090a0c; border:0;
+}
+#timeline.rat-theatre .rat-monitor-head,
+#timeline.rat-theatre .rat-controls { flex-basis:42px; padding-inline:14px; }
+#timeline.rat-theatre .rat-status, #timeline.rat-theatre .rat-time { display:inline; }
+#timeline.rat-theatre .rat-monitor .rat-control { width:32px; min-width:32px; }
+#timeline.rat-theatre .rat-media { background:#090a0c; }
+
