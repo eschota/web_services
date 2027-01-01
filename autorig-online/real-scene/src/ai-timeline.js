@@ -11,6 +11,9 @@ const failed = item => !!item?.error || /fail|error|cancel/i.test(item?.state ||
 const complete = item => !!item?.url && !failed(item) && !working(item)
 const interval = clip => clip.start + '–' + clip.end
 const masterSelection = 'master'
+// Browser media clocks can truncate a seek to the preceding microsecond.
+// A sub-microsecond error must never move an A/B comparison a whole frame.
+const mediaSample=(seconds,fps)=>Math.floor((seconds+1.1e-6)*fps)
 const assetUrl = /^\/scene\/api\/assets\/[0-9a-f]{64}$/
 const clipModeLabel = mode => ({
   'locked-orbit': 'Locked orbit', minimax: 'MiniMax H3', ltx: 'LTX', control: 'LTX Control'
@@ -479,7 +482,7 @@ export function createAITimeline({
     const normalized = videoFraction()
     scrub.value = normalized
     const f = active === master
-      ? Math.min(master.end, master.start + Math.floor(video.currentTime * master.fps + 1e-6))
+      ? Math.min(master.end, master.start + mediaSample(video.currentTime,master.fps))
       : Math.round(active.start + normalized * (active.end - active.start))
     syncLabel(time, String(f))
     if (syncEnabled && playing && !video.paused && frame() !== f) {
@@ -873,8 +876,8 @@ export function createAITimeline({
     if (!alternate) return
     const resume = !!playing
     const fromMaster = currentVideo === master
-    const instant = fromMaster && Number.isFinite(video.duration) && pendingScrub == null
-      ? master.start + Math.floor(video.currentTime * master.fps + 1e-6)
+    const instant = fromMaster && (resume || !syncEnabled) && Number.isFinite(video.duration) && pendingScrub == null
+      ? master.start + mediaSample(video.currentTime,master.fps)
       : frame()
     const at = clamp(instant, master.start, master.end)
     stopVideo()

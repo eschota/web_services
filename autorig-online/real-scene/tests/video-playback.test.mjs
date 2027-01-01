@@ -477,3 +477,19 @@ test('a prebuffered alternate of the wrong duration returns to the primary cut o
   assert.equal(active().currentTime, 221 / 30)
   assert.equal(doc.frame, 222)
 })
+
+test('switching between paused films never backs up one frame on a truncated microsecond clock',t=>{
+  const {doc,ui,active,element,players,seek}=setup(t)
+  addAlternate(doc)
+  ui.update()
+  element('play-all').fire('click')
+  for(const p of players)p.metadata(15)
+  element('play').fire('click')
+  seek(270)
+  for(let i=0;i<6;i++){
+    active().currentTime=8.966666
+    element('cut').fire('click')
+    assert.equal(doc.frame,270)
+    assert.ok(Math.abs(active().currentTime-269/30)<.00001)
+  }
+})
