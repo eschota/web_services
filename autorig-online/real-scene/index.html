@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17181c">
+<title>Real Scene · AutoRig Studio</title>
+<link rel="icon" href="/scene/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/src/studio.css">
+</head>
+<body>
+<div id="studio">
+<header>
+  <div class="brand"><img src="/scene/logo.svg" width="29" height="29" alt="">Real Scene</div>
+  <div class="menu" id="project"></div>
+  <div class="tools" id="history"></div>
+  <div class="spacer"></div>
+  <button class="nodes" data-do="nodes" title="AutoRig Nodes"><i data-lucide="sparkles"></i> Nodes <i data-lucide="chevron-down"></i></button>
+  <div id="actions" class="tools"></div>
+</header>
+<div id="workspace">
+  <aside id="left"><div id="library"></div><div id="outliner"></div></aside>
+  <section id="stage">
+    <div id="tools" class="tools"></div>
+    <div id="viewport">
+      <canvas id="screen" tabindex="0"></canvas>
+      <div id="guides"></div>
+      <div id="viewportLabel"></div>
+      <div id="shotData"></div>
+      <div id="load"><span class="spin"></span><span id="loadText">Opening scene…</span></div>
+    </div>
+  </section>
+  <aside id="right"><div id="tabs"></div><div id="inspector"></div></aside>
+</div>
+<div id="timeline"></div>
+</div>
+<div id="toast" role="status"></div>
+<div id="pop" hidden></div>
+<dialog id="modal"></dialog>
+<input id="import" type="file" multiple hidden>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

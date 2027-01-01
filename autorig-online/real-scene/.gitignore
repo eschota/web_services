@@ -1,0 +1,13 @@
+node_modules/
+.work/
+dist/
+*.log
+__pycache__/
+tools/lighting-qa/
+preview/
+public/*
+!public/logo.svg
+!public/cathedral/
+public/cathedral/*
+!public/cathedral/provenance.json
+

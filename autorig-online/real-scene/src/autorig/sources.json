@@ -1,0 +1,26 @@
+{
+  "task-viewer-animation-optimizer.js": {
+    "source": "autorig-online/static/js/task-viewer-animation-optimizer.js",
+    "sha256": "7e0f21f3322dfa1d44a19cac2c7b4786d67152c81a50e6efa5fa0a8232971e6c"
+  },
+  "viewer-v3-contract.js": {
+    "source": "autorig-online/static/js/viewer-v3-contract.js",
+    "sha256": "e0b79dd9a0620714231f42de0b1b9a84694c601c85f61e7ab22682ed1ba54711"
+  },
+  "motions.glb": {
+    "source": "ASStore26/SuraProject/product/cgtrader_v1/dist_v2/Sura_AutoRig_Animated_Pack_v2.zip/Sura_AutoRig_Animated_Pack_v2/Sura_Swimsuit_StyleA_AutoRig_Animated.glb",
+    "originalSha256": "a92cfe45ce0619b6d8850491606de42aaae777eb784d0a1bd7b8894fae99e2be",
+    "sha256": "724618f7a6abcfe25225d3c2c605b0c03de0cd881c8794593ffc738ea1edd474",
+    "clips": [
+      "Idle",
+      "Walking",
+      "Running",
+      "Jump",
+      "Waving1",
+      "Hip Hop Dancing",
+      "Punching",
+      "Look Around"
+    ],
+    "transformation": "Keep animation channels and joint hierarchy only. Reindex referenced buffers."
+  }
+}

@@ -166,6 +166,27 @@ if ((Has-Model 'checkpoints\stable_audio_3_medium.safetensors') -and
 if ((Test-ComfyNode 'DepthAnythingV2Preprocessor') -and (Test-ComfyNode 'OpenposePreprocessor') -and
     (Test-ComfyNode 'CannyEdgePreprocessor') -and (Test-ComfyNode 'BAE-NormalMapPreprocessor')) {
     $workflows += @('gen_control_depth.json','gen_control_pose.json','gen_control_canny.json','gen_control_normal.json') }
+# Real Scene / Nodes. Advertise only the exact Qwen graphs. The historical
+# image-control token also enables ESRGAN and TiledDiffusion, absent on this PC.
+if ((Test-ComfyNode 'TextEncodeQwenImage21') -and (Test-ComfyNode 'QwenImage21Cache')) {
+    $qwenSlots = @(
+        @('UNETLoader','unet_name','qwen_image_2.1_int8_convrot.safetensors'),
+        @('CLIPLoader','clip_name','qwen3vl_8b_int8_convrot.safetensors'),
+        @('VAELoader','vae_name','qwen_image_2.1_vae_bf16.safetensors'),
+        @('LoraLoaderModelOnly','lora_name','Qwen-Image-2.1-viggle-turbo-v0.2.1-6step-lora-r128.safetensors')
+    )
+    $qwenReady = $true
+    foreach ($slot in $qwenSlots) {
+        $nodeName=$slot[0]; $paramName=$slot[1]
+        try {
+            $meta=Invoke-RestMethod "$comfyUrl/object_info/$nodeName" -TimeoutSec 10
+            if ($meta.$nodeName.input.required.$paramName[0] -notcontains $slot[2]) { $qwenReady=$false }
+        } catch { $qwenReady=$false }
+    }
+    if ($qwenReady) {
+        $workflows += @('qwen_image21_edit_multi.json','qwen_image21_edit.json','qwen_image21_generate.json')
+    }
+}
 if (-not $workflows.Count) { throw 'No complete current model set is installed' }
 $overrides=@{}
 # info preserves worker history, unlike add_server.

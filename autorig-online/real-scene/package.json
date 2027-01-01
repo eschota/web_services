@@ -1,0 +1,21 @@
+{
+  "name": "real-scene",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "express": "5.1.0",
+    "lucide": "0.468.0",
+    "mp4-muxer": "^5.2.2",
+    "three": "0.180.0",
+    "three-mesh-bvh": "0.9.8"
+  },
+  "devDependencies": {
+    "playwright-core": "1.56.1",
+    "vite": "6.4.1"
+  }
+}

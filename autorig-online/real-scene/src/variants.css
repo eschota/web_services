@@ -1,0 +1,87 @@
+.rs-variants {
+  --variant-line: #383940;
+  --variant-ink: #ffaf68;
+  min-width: 0;
+  font-size: 12px;
+}
+.rs-variants .section-head > svg { color: var(--accent, #ff9a49) }
+.rs-variants svg { width: 14px; height: 14px; flex: none }
+.rs-variants .section-head button,
+.rs-variants .rs-variant-bar button {
+  min-height: 24px;
+  min-width: 22px;
+  padding: 2px 4px;
+  color: #bfc1cb;
+}
+.rs-variants .section-head button:hover,
+.rs-variants .rs-variant-bar button:hover { color: white }
+.rs-variant-bar { display: flex; align-items: center; gap: 3px }
+.rs-variant-bar select { flex: 1; width: 0 }
+.rs-variant-list, .rs-variant-nodes {
+  max-height: 158px;
+  overflow: auto;
+  margin-top: 7px;
+  padding: 3px;
+  background: #15161a;
+  border: 1px solid #303138;
+  border-radius: 6px;
+  scrollbar-width: thin;
+}
+.rs-variant-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 3px;
+  padding-right: 1px;
+  border-radius: 4px;
+}
+.rs-variant-row.enabled { background: #413329 }
+.rs-variants .rs-variant-row > button { min-height: 26px; color: #c1c4cc; border-radius: 4px; padding: 2px 5px }
+.rs-variants .rs-variant-row > button:first-child { flex: 1; min-width: 0; justify-content: flex-start }
+.rs-variants .rs-variant-row.enabled > button:first-child { color: #ffc28a }
+.rs-variants .rs-variant-row button:last-child { font-size: 10px; font-weight: 580; color: #a7a9b1 }
+.rs-variants .rs-variant-row button:last-child:hover { color: white }
+.rs-variant-row + .rs-variant-row { margin-top: 2px }
+.rs-variant-mark {
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  flex: none;
+  border: 1px solid #53555e;
+  border-radius: 3px;
+}
+.rs-variant-mark svg { width: 12px; height: 12px; stroke-width: 2.5 }
+.rs-variant-row.enabled .rs-variant-mark { background: var(--variant-ink); color: #211307; border-color: var(--variant-ink) }
+.rs-variants > button, .rs-variants .rs-variant-proposal {
+  width: 100%;
+  gap: 6px;
+  padding: 5px 8px;
+  background: #292a30;
+  border-color: var(--variant-line);
+  color: #e1e2e6;
+}
+.rs-variants > button:hover { background: #33343b }
+.rs-variants > button svg { color: var(--variant-ink) }
+.rs-variants .rs-variant-proposal { justify-content: flex-start; margin-top: 6px }
+.rs-variants small { margin-left: auto; font-size: 10px; color: #a5a8b2; flex: none }
+.rs-variant-form { display: grid; gap: 5px; margin-top: 7px; grid-template-columns: minmax(0, 1fr) }
+.rs-variant-form input { width: 100%; font-size: 12px }
+.rs-variant-form input[type=search] { margin-top: 3px }
+.rs-variant-form .rs-variant-nodes { margin-top: 0 }
+.rs-variant-nodes label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px;
+  font-size: 11px;
+  color: #c8cbd3;
+  cursor: pointer;
+}
+.rs-variant-nodes label:hover { background: #2b2c31; border-radius: 3px }
+.rs-variant-form input[type=checkbox] { width: 13px; height: 13px; flex-shrink: 0 }
+.rs-variant-nodes small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40% }
+.rs-variant-empty { display: block; padding: 7px; color: #a8a9b2 }
+.rs-variant-form .rs-variant-bar { justify-content: flex-end; margin-top: 3px }
+.rs-variants .rs-variant-form button { padding: 4px 10px }
+.rs-variants .rs-variant-form .rs-variant-apply { background: #4a3625; color: #ffc38b; border-color: #744f32 }

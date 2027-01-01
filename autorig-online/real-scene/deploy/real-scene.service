@@ -1,0 +1,25 @@
+[Unit]
+Description=Real Scene video studio
+After=network.target
+
+[Service]
+Type=simple
+User=real-scene
+Group=real-scene
+WorkingDirectory=/srv/autorig/scene/current
+ExecStart=/usr/bin/node server.mjs
+Restart=on-failure
+RestartSec=3
+Environment=NODE_ENV=production
+Environment=TMPDIR=/srv/autorig/scene/data/tmp
+ProtectSystem=strict
+ReadWritePaths=/srv/autorig/scene/data
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+MemoryMax=3G
+TasksMax=160
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -630,6 +630,23 @@ def _bundle_receipt_id(task: RenderTask) -> str:
     return f"renderfin_bundle_v1_{digest}"
 
 
+def _matches_render(server: RenderServer, token: str, task: Optional[RenderTask]) -> bool:
+    """Allow explicitly advertised Qwen 2.1 graphs without enabling upscalers.
+
+    Existing image workers use a shared scheduling token. A worker that
+    has these Qwen nodes and weights but lacks ESRGAN can advertise the
+    exact graph instead. The queue still applies model and client filters.
+    """
+    if routing.server_can_run(server, token):
+        return True
+    if token != routing.QWEN_IMAGE_SCHEDULING_TOKEN:
+        return False
+    graph = getattr(task, "workflow_file", "")
+    if graph not in {"qwen_image21_edit_multi.json", "qwen_image21_edit.json", "qwen_image21_generate.json"}:
+        return False
+    return routing.server_can_run(server, graph)
+
+
 class RenderQueue:
     def __init__(
         self,
@@ -1762,7 +1779,7 @@ class RenderQueue:
         live = [
             server for server in self.registry.all()
             if server.status == "online"
-            and routing.server_can_run(server, token)
+            and _matches_render(server, token, task)
             and (eligible_names is None or server.render_server_name in eligible_names)
             and self._hard_fit(server, task)[0]
         ]
@@ -1778,7 +1795,7 @@ class RenderQueue:
         cost = gpu_budget.task_cost(task)
         if not fam or not cost:
             return ""
-        able = [s for s in self.registry.all() if routing.server_can_run(s, task.workflow)]
+        able = [s for s in self.registry.all() if _matches_render(s, task.workflow, task)]
         if not able:
             return ""
         best_name, best = gpu_budget.best_budget(
@@ -1796,7 +1813,7 @@ class RenderQueue:
     def _autorig_waiting_for(self, server: RenderServer) -> str:
         """The id of an AutoRig task waiting that this priority box could run, else ''."""
         for other in self._tasks.values():
-            if other.status == TASK_PENDING and is_autorig(other) and routing.server_can_run(server, other.workflow):
+            if other.status == TASK_PENDING and is_autorig(other) and _matches_render(server, other.workflow, other):
                 return other.id
         return ""
 
@@ -1819,7 +1836,7 @@ class RenderQueue:
             if tiered and priority.rank(priority.task_tier(victim)) <= priority.rank(priority.TIER_AUTORIG):
                 continue                                  # tiers: never an M+ (or AutoRig) render
             server = self.registry.get(box)
-            if server is None or server.status != "online" or not routing.server_can_run(server, task.workflow):
+            if server is None or server.status != "online" or not _matches_render(server, task.workflow, task):
                 continue
             fits, _ = self._hard_fit(server, task)
             if not fits:
@@ -1836,7 +1853,7 @@ class RenderQueue:
         """The id of a waiting task of exactly this tier that this box could run, else ''."""
         for other in self._tasks.values():
             if (other.status == TASK_PENDING and priority.task_tier(other) == tier
-                    and routing.server_can_run(server, other.workflow)):
+                    and _matches_render(server, other.workflow, other)):
                 return other.id
         return ""
 
@@ -1923,7 +1940,7 @@ class RenderQueue:
             if now - self._tier_preempted_at.get(box, 0.0) < config.TIER_PREEMPT_BOX_INTERVAL_SECONDS:
                 continue
             server = self.registry.get(box)
-            if server is None or server.status != "online" or not routing.server_can_run(server, task.workflow):
+            if server is None or server.status != "online" or not _matches_render(server, task.workflow, task):
                 continue
             if self._preempt_victim_refusal(victim, server, now):
                 continue
@@ -2012,7 +2029,7 @@ class RenderQueue:
         """
         if server.status != "online":
             return ("offline", server.status or "unknown")
-        if not routing.server_can_run(server, token):
+        if not _matches_render(server, token, task):
             return ("cannot-run", token)
         key, banned = excluded_boxes(task)
         if server.render_server_name in banned:   # a hard rule: never relaxed by starvation
@@ -2233,7 +2250,7 @@ class RenderQueue:
             # once for every pending prompt. A single unreachable host was
             # adding 10 seconds * 2200 requests to each status poll.
             candidates = [s for s in live if s.status == "online"
-                          and routing.server_can_run(s, task.workflow)]
+                          and _matches_render(s, task.workflow, task)]
             eligible = await model_eligibility.eligible_names(
                 self._client, candidates, task.prompt
             ) if candidates else set()

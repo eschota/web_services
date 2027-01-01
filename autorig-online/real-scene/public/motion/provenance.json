@@ -1,0 +1,32 @@
+{
+  "output": "flying-kick.glb",
+  "sha256": "1fd93311f8a505db480daf46ab6a5f06bd62a2ab9a334c5ce074dc98ef24f5a8",
+  "origin": "TopDown3DController / Auto-Rig Pro animation library",
+  "transformation": "Sampled 22 joints in their bind frames, keeping the original 30 fps motion curves. The studio combines the takes with an original airborne arc, trailing-leg tuck and timing ramp.",
+  "sources": [
+    {
+      "file": "ASStore26/TopDown3DController/project/Assets/TopDown3DController/Animations/Running.fbx",
+      "sha256": "66b014f4a398cb00468d72ad5d85e0836323bb4585bd1127cc35ffe101267e27",
+      "sourceFrameRate": 30,
+      "frames": 20
+    },
+    {
+      "file": "ASStore26/TopDown3DController/project/Assets/TopDown3DController/Animations/Jump_forward.fbx",
+      "sha256": "8869de7fa5cd270a5e2a3a8873e429ebb2bcd03aa8bce203653fc8fdf9aefdd4",
+      "sourceFrameRate": 30,
+      "frames": 74
+    },
+    {
+      "file": "ASStore26/TopDown3DController/project/Assets/TopDown3DController/Animations/Kicking.fbx",
+      "sha256": "7b0e2a8a70b4a6eaf29898bd45d6c37ca83a1837e26be5693adabcc6bf99fbe8",
+      "sourceFrameRate": 30,
+      "frames": 66
+    },
+    {
+      "file": "ASStore26/TopDown3DController/project/Assets/TopDown3DController/Animations/Idle_combat_stance.fbx",
+      "sha256": "2c48d450e7768b90d963296195c5d34765fdf692a93751890ca0a63663a638e0",
+      "sourceFrameRate": 30,
+      "frames": 110
+    }
+  ]
+}

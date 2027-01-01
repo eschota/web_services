@@ -1,0 +1,388 @@
+{
+  "name": "Real Scene",
+  "version": 1,
+  "sura": {
+    "owner": "SuraProject",
+    "version": "v2",
+    "source": "ASStore26/SuraProject/product/cgtrader_v1/dist_v2/Sura_Rigged_FBX_And_GLB_Pack_v2.zip",
+    "exports": {
+      "Exports_GLB/Sura_OfficeSet_StyleC_Rigged.glb": "55f149863ceac56e8f0f7d62abd77fa8b70160fe7201e6d16f5276f1ed3a1b37",
+      "Exports_GLB/Sura_PleatedSkirtSet_StyleB_Rigged.glb": "f734c14d13142504c75be356cad4f345bd1e5e58eebfe14016f5ad17365f6d4e",
+      "Exports_GLB/Sura_Swimsuit_StyleA_Rigged.glb": "ce0941f3d8989448fdeee3cc4d436a7cdc9ac718386d29cd771a5458d1c05fc0"
+    },
+    "bundleSha256": "4addc993f9d083390264ac7fa9ac08d81e9f8b889d66fa6c6ec430086885c575",
+    "unchanged4kMaps": {
+      "Sura_Head_Normal": "c3dafdcd642fdc8afdebd44a5c1ca52efbac095cbabe00f6c1c4a60cc54af33b",
+      "Sura_Head_ORM": "c77a08817e36688db64f9d0a87bef67e19f0175b5953a0de15c55f116768a641",
+      "Sura_Head_BaseColor": "8f60f8e272bbdc7cf88484e1669452779a51c7095e2b392b60bc17f464f036fd",
+      "Sura_Body_Front_Normal": "51699f545025f4cbb24c3a799959f8965d76be0785ce76a72dc9bef452370349",
+      "Sura_Body_Front_ORM": "40dedd38fa8f0c6cea54f369591bb9cfc12d62e950f62b619ff1e7f68a8158fb",
+      "Sura_Body_Front_BaseColor": "6506d2b3cd540b99c300334f5456fe136dc52f294cfdd35a3063144a9fbab9b0",
+      "Sura_Body_Back_Normal": "c548d6dc97cd90658c6442ec1afb558e8c58f8af782d7bd9dec882e10e63f3a8",
+      "Sura_Body_Back_ORM": "cd64c4faa502dd9d2861eff5c2721f516ce66b7ac620f0cb49869858cecce18a",
+      "Sura_Body_Back_BaseColor": "8076f011ec4d65965d97819a2e2edcfe57758e6bc71f5d84a6324810f604dc86",
+      "Sura_HairCards_SoftNormal": "516d53f30186dfde1976444ca99ee8defc9c10e653e05850cd5b1524ee067407",
+      "Sura_HairCards_Espresso_BaseColor_4k": "8a210f7d2e9da1869a3c0b4a30b09a02d7f506b0fc37485f580ecf6949467a2f",
+      "OfficeBlouse_Normal": "b3c443bfdeaa6ecc1a762ff45c1e08f440704a5b8f47be7d199cb9df5c1d0715",
+      "OfficeBlouse_ORM": "8fac9c3a93d6f7275060be146ca1359f16d9307c3df144a1a007a5e79d0d5eab",
+      "OfficeBlouse_BaseColor": "40ff22c45f28e4175e2ea1563d35f04246e600353233c0059a1633dc9822f4ab",
+      "PencilSkirt_Normal": "93168aabcf6c2fec5509db13adc2aa346ad9f78c0f5bd36d9de5280fbda66712",
+      "PencilSkirt_ORM": "b79b7ba4effe983ff509fb81bdb22f5f326a796cd7a5d8173f9b2190332dddb7",
+      "PencilSkirt_BaseColor": "13f9505394ba2f735e44f3a5f2cef303ab5e14cd421782f5a4a85432aeb03bec",
+      "PleatedSkirt_Normal": "c7122ebba05f3ce08cec74fef3ca46534f8932379c2fbec66464010e43eafe56",
+      "PleatedSkirt_ORM": "842b1d35a862f46207b7e3d0e499d1c3642269b7101c5b9bcb7ba5cc74eee54c",
+      "PleatedSkirt_BaseColor": "09641cabdaf00e15dabdd93552eb5bb6619738a7a18dfce1d75f01e67e631d78",
+      "TankTop_Normal": "6615092af430eb2379b5ca4a800c875265564983adccc1b458e092f006d366e1",
+      "TankTop_ORM": "e8d224f847710837818f571cfccec2aa6c14f261b6a84089f55ec213a46e25df",
+      "TankTop_BaseColor": "9c93e5b5bc402eb3bac4aec7246226c3b1e353e4a22d2bf08bc56887fd5bef5d",
+      "Swimsuit_Normal": "4f2fb2a05db4d94bacdfc5486b68828c7ea16bcd31d190704cf2ffb622d2d84d",
+      "Swimsuit_ORM": "0f14574156201ea9accedde6a9fc9f9f22c9772854db80e8ba487776de2725d1",
+      "Swimsuit_BaseColor": "fb8c9f790cb3380b1b124aa3c5abe548e13a629966e354098f65a64284eda6bc"
+    },
+    "unchanged2kMaps": {
+      "Sura_Eye_L_ORM": "5f41adb2ac944081c9a25aa28785edb16df1cd7ac4d6663528736c4f6f359293",
+      "Sura_Eye_L_BaseColor": "7477d505e2fc0e6fa18cd7c52e2344c2f039f32dc1e75ea6c5a72c670521df4b",
+      "Sura_Eye_R_ORM": "c91b3609ade8aec3b07bea9a4cabffbc2bc4968e14ed073e499b07a1abf9a51f",
+      "Sura_Eye_R_BaseColor": "a0fa1214a0c914df7e0247d9e35e7c0de41decd9842b446d4fdffd7285f2f327"
+    },
+    "unchangedMaps": {
+      "Sura_Head_Normal": "c3dafdcd642fdc8afdebd44a5c1ca52efbac095cbabe00f6c1c4a60cc54af33b",
+      "Sura_Head_ORM": "c77a08817e36688db64f9d0a87bef67e19f0175b5953a0de15c55f116768a641",
+      "Sura_Head_BaseColor": "8f60f8e272bbdc7cf88484e1669452779a51c7095e2b392b60bc17f464f036fd",
+      "Sura_Body_Front_Normal": "51699f545025f4cbb24c3a799959f8965d76be0785ce76a72dc9bef452370349",
+      "Sura_Body_Front_ORM": "40dedd38fa8f0c6cea54f369591bb9cfc12d62e950f62b619ff1e7f68a8158fb",
+      "Sura_Body_Front_BaseColor": "6506d2b3cd540b99c300334f5456fe136dc52f294cfdd35a3063144a9fbab9b0",
+      "Sura_Body_Back_Normal": "c548d6dc97cd90658c6442ec1afb558e8c58f8af782d7bd9dec882e10e63f3a8",
+      "Sura_Body_Back_ORM": "cd64c4faa502dd9d2861eff5c2721f516ce66b7ac620f0cb49869858cecce18a",
+      "Sura_Body_Back_BaseColor": "8076f011ec4d65965d97819a2e2edcfe57758e6bc71f5d84a6324810f604dc86",
+      "Sura_Eye_L_ORM": "5f41adb2ac944081c9a25aa28785edb16df1cd7ac4d6663528736c4f6f359293",
+      "Sura_Eye_L_BaseColor": "7477d505e2fc0e6fa18cd7c52e2344c2f039f32dc1e75ea6c5a72c670521df4b",
+      "Sura_Eye_R_ORM": "c91b3609ade8aec3b07bea9a4cabffbc2bc4968e14ed073e499b07a1abf9a51f",
+      "Sura_Eye_R_BaseColor": "a0fa1214a0c914df7e0247d9e35e7c0de41decd9842b446d4fdffd7285f2f327",
+      "Sura_HairCards_SoftNormal": "516d53f30186dfde1976444ca99ee8defc9c10e653e05850cd5b1524ee067407",
+      "Sura_HairCards_Espresso_BaseColor_4k": "8a210f7d2e9da1869a3c0b4a30b09a02d7f506b0fc37485f580ecf6949467a2f",
+      "OfficeBlouse_Normal": "b3c443bfdeaa6ecc1a762ff45c1e08f440704a5b8f47be7d199cb9df5c1d0715",
+      "OfficeBlouse_ORM": "8fac9c3a93d6f7275060be146ca1359f16d9307c3df144a1a007a5e79d0d5eab",
+      "OfficeBlouse_BaseColor": "40ff22c45f28e4175e2ea1563d35f04246e600353233c0059a1633dc9822f4ab",
+      "PencilSkirt_Normal": "93168aabcf6c2fec5509db13adc2aa346ad9f78c0f5bd36d9de5280fbda66712",
+      "PencilSkirt_ORM": "b79b7ba4effe983ff509fb81bdb22f5f326a796cd7a5d8173f9b2190332dddb7",
+      "PencilSkirt_BaseColor": "13f9505394ba2f735e44f3a5f2cef303ab5e14cd421782f5a4a85432aeb03bec",
+      "PleatedSkirt_Normal": "c7122ebba05f3ce08cec74fef3ca46534f8932379c2fbec66464010e43eafe56",
+      "PleatedSkirt_ORM": "842b1d35a862f46207b7e3d0e499d1c3642269b7101c5b9bcb7ba5cc74eee54c",
+      "PleatedSkirt_BaseColor": "09641cabdaf00e15dabdd93552eb5bb6619738a7a18dfce1d75f01e67e631d78",
+      "TankTop_Normal": "6615092af430eb2379b5ca4a800c875265564983adccc1b458e092f006d366e1",
+      "TankTop_ORM": "e8d224f847710837818f571cfccec2aa6c14f261b6a84089f55ec213a46e25df",
+      "TankTop_BaseColor": "9c93e5b5bc402eb3bac4aec7246226c3b1e353e4a22d2bf08bc56887fd5bef5d",
+      "Swimsuit_Normal": "4f2fb2a05db4d94bacdfc5486b68828c7ea16bcd31d190704cf2ffb622d2d84d",
+      "Swimsuit_ORM": "0f14574156201ea9accedde6a9fc9f9f22c9772854db80e8ba487776de2725d1",
+      "Swimsuit_BaseColor": "fb8c9f790cb3380b1b124aa3c5abe548e13a629966e354098f65a64284eda6bc"
+    },
+    "meshPayloadSha256": {
+      "Body/0": {
+        "POSITION": "7c383e5c6568dd6c6cfd7253ba6cb518ebac2591c8835837d7268a427b81773a",
+        "NORMAL": "431aa35dd05c80934648eeea6f3f09a2a07c8f7db1710117c8a0036fad79b2a7",
+        "TEXCOORD_0": "d6386cb6ab61fab0706a5ba3a458f42bb2dbec0c30ef9230eb05a1ddc1b14762",
+        "JOINTS_0": "d4e5dc3733c12bba394488a5a6d7d7682e8f89ca34ca7c4090fc750c6f212e10",
+        "WEIGHTS_0": "06262cf02dad96d28ab5fbb7ddb32592c0623ad4527ac93d330982f5c6d2f840",
+        "indices": "7347048f7ca8b5e11835f87306135c0f888d717214c771c59b02ae53032bd924"
+      },
+      "Body/1": {
+        "POSITION": "178d15099a75d05814846d19ad9a581096a3b2ca0e760d91c9b4ca4ba797aec8",
+        "NORMAL": "92739e95f37475cd1da543aee3b90e31eb2e8045c12b818a3874fc130cf9bbf9",
+        "TEXCOORD_0": "4d64f40484d80d261994f0c69ed367c39306a75b1938ca5931b4822214c10754",
+        "JOINTS_0": "839ce20ca26b54aec2b05978c8001c9ebb09ce27ccaf9692a979b02548c511c5",
+        "WEIGHTS_0": "0acd860735f9edc77a2f4562b8e32e1d0410f2cf197186e2fc6b41a14a4b6a74",
+        "indices": "8afc203f7ec8ec3bca2460ddbc18942de33ba023aabca111384a9c0c7978e19c"
+      },
+      "Body/2": {
+        "POSITION": "556069e18e066935257743e4338675d44867be0209bd9adb17a515730c818115",
+        "NORMAL": "a228ae7efd3221cfd5cae368940feaea445565c0f60b532188cb6b69f23d74a7",
+        "TEXCOORD_0": "652d8aec24ffe0ad4d36aef0720a089c40a00219525be5039f97f82e25e57940",
+        "JOINTS_0": "5ea71095ace4e75ddb678b316b5ad5a1d2d893f077d5f4d76f0bafc3ea57eb92",
+        "WEIGHTS_0": "b4f91c31c693ff0e8b4c6a677daff16d7ae0bef932722a8cfb88a7c2566244a9",
+        "indices": "1dfc11b027f7f046cb54355d81f73cef4a9ceaa5b2935f264ca6dfb848b0c29c"
+      },
+      "Eye_L/0": {
+        "POSITION": "31e53bd4eef67d9817ed59e3d4492c072270e6744c75a33c4e83c8feee56599a",
+        "NORMAL": "669a98bd66004618af5191e73ff0ba6457d95e53105c3dc815244bf1fdcff928",
+        "TEXCOORD_0": "eaa356f2cd9dbcd4b89378e9f4377b2d42ba2537664dd0cff22b5f8f5fc84f02",
+        "JOINTS_0": "166ba7a8de474b270ae152fe9867458b710d1c22794821f2637fee845075b5ad",
+        "WEIGHTS_0": "01705afd5357ec1cee4438c9f1f5d0539ed1eabd8b8c7915f69f9ed57ab6d71f",
+        "indices": "8a3a4eeb4aa7d17abbdc707a36ff69a5e949d5bdc4b8a571e4b79ee59543e7f5"
+      },
+      "Eye_R/0": {
+        "POSITION": "7ef03ebb78623fa0487d407e10de2753d3b0940248e67cbdaf3afe8e116bef03",
+        "NORMAL": "44618f20bf4d543789a2b6de34e055cfd9420d20eb5e99c93cee8a5a89cd1a00",
+        "TEXCOORD_0": "eaa356f2cd9dbcd4b89378e9f4377b2d42ba2537664dd0cff22b5f8f5fc84f02",
+        "JOINTS_0": "9e78372aafc0e3dd99c125013eaae0eb1b44301a35908fbb6d5d9ce7d2bcc22d",
+        "WEIGHTS_0": "01705afd5357ec1cee4438c9f1f5d0539ed1eabd8b8c7915f69f9ed57ab6d71f",
+        "indices": "8a3a4eeb4aa7d17abbdc707a36ff69a5e949d5bdc4b8a571e4b79ee59543e7f5"
+      },
+      "Eyelashes/0": {
+        "POSITION": "d60f624721125cf98e0c19265acdf2bde1772abbd6d3ffab2b5e7942de27b044",
+        "NORMAL": "814af3ac1f7233c80b1d7f19bcb84a0c78127164341855d3881df7ed5eb03900",
+        "TEXCOORD_0": "1610d448d9e5aa28d6d6ee425d50dc2a52fd32e2a6aff72be23c26d82d61a2ac",
+        "JOINTS_0": "93ba3891f40508da6af9cc3eac777ce7822a9bc00ca62346f093f9783719b483",
+        "WEIGHTS_0": "135c4e98db27ff6bf645390d4f77744fed80cc06f0da48c2a6a5a26b7cf65a48",
+        "indices": "49536d40e5bd877788d8bffc14fc7fa5a60b6edb3267b5a59796933bf94673f1"
+      },
+      "Hair_Cap_C/0": {
+        "POSITION": "d19b0335618a459c0e4f108c9a134deecb0ac63f69db9d233367f3e033d75df0",
+        "NORMAL": "40cd73f0a6d702657309d7d70cf46d134982f4043ddf66529a61aa5ab925abc6",
+        "JOINTS_0": "e3738a3af2f6184c619a439f704ec73c2b807349a6cea287fcf36d41fcc15449",
+        "WEIGHTS_0": "4706469a6627fa8e5b7bb4ae479db931d1da1cbd61b329aedcd7c7065ceab033",
+        "indices": "1b10299a1adf9a916b5aeb755c7672f366519a890dd5a5d1f4379cd6ebc88842"
+      },
+      "Hair_StyleC/0": {
+        "POSITION": "50869226eda44c09385d8ae52dd77351d9021d54a7086ca4ff78a8332835f7b4",
+        "NORMAL": "9ff6b872a020b2605e325da1e9aaf8200f5b82176d2a734f7474292038139778",
+        "TEXCOORD_0": "cb45af762e4a39174835f1278731f5458cc9c8c989840f56fbab9d51ac6d6abb",
+        "JOINTS_0": "026604e551d3164cef163e0412983d80362108a1fd7f402842efb1311834e761",
+        "WEIGHTS_0": "82e45c676aee7f8be1f8c95c4194596318b211fce07a588d82453cc50a1ee869",
+        "indices": "d9158023d358b58ac14e613f2918797da02065373ed34896b1f2c32da563aba5"
+      },
+      "OfficeBlouse/0": {
+        "POSITION": "16ec66ca5c02fcbd17c52389d5b1d13d3a63e3a894139b4f7eb60c11dfdf3b72",
+        "NORMAL": "435f16d0a76d8ad5b7e79b4dcfeebde1904f535f167d634550dfda7cf90e9193",
+        "TEXCOORD_0": "7fbd0581a8f9ff8ff3a32cb00636d99fadefb2da9ac355cbeb09dfff098b92ca",
+        "JOINTS_0": "31e8492a3b60e162f49a4849614a41afea4b80d69c971909502ddf5bfc11272e",
+        "WEIGHTS_0": "2c451bf245d314eed530738f940bbb35e6e4808e252acd4cbf75d58dbda0b82a",
+        "indices": "11edfd04342de0a28b28255fcf0a367410741e7806866f5368e540d38d91f28b"
+      },
+      "PencilSkirt/0": {
+        "POSITION": "9169fa8f36af6c600b42586d7a6c4d1a20a842b6b564d1f4fe3e76f94df9bb2a",
+        "NORMAL": "f3879b6f636e9e01c65f775effe7354bf7223ea32b5d90817df4aa11e152d856",
+        "TEXCOORD_0": "43405a3bfdda649462a5507381453812e64d00eca283a4412fb25296a677fa8a",
+        "JOINTS_0": "7daec1c577a2d63c6088897be418b260abdcbc48f20317fe0dd66ac386d8520f",
+        "WEIGHTS_0": "27cc724d6a1225c1fee51fc7ba8cdc165176c046079ec48caaa0355d76a6cdde",
+        "indices": "85a56515b588890aa50ff6860db0be151d728d2746fe742058261929dd19a1ae"
+      },
+      "Hair_Cap_B/0": {
+        "POSITION": "1735e7c4e6ea7d16205180d7f2f2e08788360cfc1f5983cc86ee734bfb1ff0ba",
+        "NORMAL": "401b08ea319390587981836eba4e6477a7a615671a55d49b615824da3b74dc8b",
+        "JOINTS_0": "428a1382777b09d499ce666dcd07e1ea2443881bc93e30d854527dee94faf37c",
+        "WEIGHTS_0": "f3e808bacc71e1acb58bf6e5c971f1e977c24aadcc801771ba48d2db0cca6a63",
+        "indices": "a727c0bb51a1ad9b41fcaa80570ff85f7cfeed3366a4a5c0c3d48e2e350f5090"
+      },
+      "Hair_Cap_B/1": {
+        "POSITION": "0b03d661542cc45226d4e634ad1597a507069a47741582e7842e4df34f50acd5",
+        "NORMAL": "4a2f712c8046dca68f2e06f63f442ac3146a418004fd69260ed69d94aea4d6e1",
+        "JOINTS_0": "b6a444400a5dffe6955c23c2e878ac2da76bbd368bc4ff5352f385593f167b11",
+        "WEIGHTS_0": "e1b864dc3b5a3c0c4b0af66da33bd51bbd119fa7985083b650c809160bf40526",
+        "indices": "ed342d502eefa8337d0ff696d2b1a144916def72a0aa8874538ce2164993cd4e"
+      },
+      "Hair_Cap_B/2": {
+        "POSITION": "46c4956100bec96cea6b1ba7b4015eb81ac8b125c3fee5afbf12431b6b7e3304",
+        "NORMAL": "a050cedec350228e27dd2a5ac48d0cb703321a37a34fd6a308b97c48962d122a",
+        "JOINTS_0": "31a811f7f8cf0fe241b756c54ccacd0e68943b63a6c7834f2a7417524bc2010a",
+        "WEIGHTS_0": "d247c4d60a9320925bd11779ccacf19308828f9393429f71a9f812af1dfdb270",
+        "indices": "3c78dcd01cf8aab1b973b73ddd4cc0c6d540c8d26851ba8d17ec7ab21d2d016d"
+      },
+      "Hair_StyleB/0": {
+        "POSITION": "0ed7a1d6074d0bdefef76f0cce80b87c09e6731fab1ae2d4f8bde2929e0db36b",
+        "NORMAL": "a6fe1e542de35bb7f22c34384962ccf0774233531d7a71302916c266d7b83365",
+        "TEXCOORD_0": "10bcf70bfe37cef866dda18d69b429ed3b332b5fcc96b8cfcd2d8f868c994122",
+        "JOINTS_0": "bf4c1415c7a16d5452b742ee007ee3cc3317f4624afcb39e6ca55e64cbaafdd3",
+        "WEIGHTS_0": "e0a759474a2dd6029716d1ab8219185caf4f1226ed86208566e58dd008477f0c",
+        "indices": "e07ba99eac8af9aa74077c92b4ec5c554043c582ccdabe74c083b82918bdbf74"
+      },
+      "PleatedSkirt/0": {
+        "POSITION": "d29073040fdea822bc3e20652d8073d128f569a69a07ee474bb28b0e6a1046f0",
+        "NORMAL": "bb498ca8b8f67f3046a431dc6b9b8800db971fa485eb4ff2b35ec4d14d58e5c4",
+        "TEXCOORD_0": "cab8cc58a7cc5b4fd6d438d28210577e8a38e11005e96d28a409462b362e33cc",
+        "JOINTS_0": "911376a8c23714788236d986823d999d9393895db36d377f0e8d85b06acccc52",
+        "WEIGHTS_0": "5077e804486e20bd39326c8db6a283490db2ff26679d38042cd0d81c6cea2606",
+        "indices": "ce81e10a3554538fbe76f8ee59f0d8fe4a5095f92a578f53bf125a9ea029cccc"
+      },
+      "TankTop/0": {
+        "POSITION": "4f489e04de827002c51484626f3f758c85d0c4fd918f88105c57fa369513c4fc",
+        "NORMAL": "b6ad86c41146a6fed748ef82da63dab0909c5bb941a2820ec62108bfa107f31c",
+        "TEXCOORD_0": "938b9608f04f858cc9b9b6e903831feaf20cfe86894ae7fc42e464a60fe76dcb",
+        "JOINTS_0": "1298f8a99d52dd451615091bfb18d2907f549dc22b89c8bfd7a2681e5f4a6f2e",
+        "WEIGHTS_0": "10defab01c164862562b611a15d66dbe2ab509a2f2e855bd21a7f5d0e327bc2b",
+        "indices": "6faa47f1d4cd9c774ceb3593bca3e398c0844b378ffd63a45bcc0678f13a690a"
+      },
+      "InsetBody/0": {
+        "POSITION": "02fc9b45d01c4f4cc9d94f53ad82f13591ced05f619040a24773435fffecb629",
+        "NORMAL": "7d034f0f85c64bf549ee3d02095fbebe2afcbb200b23abeabefe19e34894e084",
+        "TEXCOORD_0": "4d64f40484d80d261994f0c69ed367c39306a75b1938ca5931b4822214c10754",
+        "JOINTS_0": "839ce20ca26b54aec2b05978c8001c9ebb09ce27ccaf9692a979b02548c511c5",
+        "WEIGHTS_0": "0acd860735f9edc77a2f4562b8e32e1d0410f2cf197186e2fc6b41a14a4b6a74",
+        "indices": "8afc203f7ec8ec3bca2460ddbc18942de33ba023aabca111384a9c0c7978e19c"
+      },
+      "InsetBody/1": {
+        "POSITION": "66c93ab28ff9141ce21016ca231b2a7bf04e54cd9eaf02726fc60293caa78c6c",
+        "NORMAL": "04082c0a619db6f81b433b0edb72e758f89afd8af91fa36ae960506e6a0c9eff",
+        "TEXCOORD_0": "652d8aec24ffe0ad4d36aef0720a089c40a00219525be5039f97f82e25e57940",
+        "JOINTS_0": "5ea71095ace4e75ddb678b316b5ad5a1d2d893f077d5f4d76f0bafc3ea57eb92",
+        "WEIGHTS_0": "b4f91c31c693ff0e8b4c6a677daff16d7ae0bef932722a8cfb88a7c2566244a9",
+        "indices": "1dfc11b027f7f046cb54355d81f73cef4a9ceaa5b2935f264ca6dfb848b0c29c"
+      },
+      "Hair/0": {
+        "POSITION": "fc4e2f44e2c445f08a08ef456db7a5e0ab3bee90bf18478416789ac81423b59e",
+        "NORMAL": "44a922facf15e481e8b2dfc413c80588b3f7b392a91bc869a3ae9f8178a1f6e0",
+        "TEXCOORD_0": "b506a1c107f97745a52e5fbcf4a775239ecd763de748faea2a9c56276bf83ba2",
+        "JOINTS_0": "2bef085a65d5c2f1138448dacb8bf089d6e9347633b4191c33f3c0162381aab6",
+        "WEIGHTS_0": "9ed56e36d7bf1fda6b0dc9f125f77b761d66755c9f609bddbe0bfb59b1fc59f5",
+        "indices": "90dcdfe5676cf2c6844abba13d0183774d83f7a72133e7b510bc82a34581ff63"
+      },
+      "Hair_Cap/0": {
+        "POSITION": "65fce9eb755ab7f099adcbc2dbf0762ed3c75955468c1590cc8b59f4f732d10e",
+        "NORMAL": "269b5e165c9f185286254a1bc5c0ac87343287c64057457089708a5d1dea2bdd",
+        "JOINTS_0": "713b6e9e6e409a49aca9e17fcbd34dbc4c29d265ec2e0e4e2971cdf11e44f03a",
+        "WEIGHTS_0": "c8240cd283fb44c112cb974443c7b9469fabe4fcd4c6f82855a497ec0ac3c9eb",
+        "indices": "dd6d12aa95c57ea7608a1e251ffc851c13fc1f955a82b1ad28436631e3615393"
+      },
+      "Hair_Cap/1": {
+        "POSITION": "e7fba6bee84747d0b8b5b5879f885046259fbcf0fed6677eb5b45c79f5ed94c9",
+        "NORMAL": "f4f53c6b253fdf4f4945a4bdb983a5c66f91c45144c66e33417cdf72ee115797",
+        "JOINTS_0": "a33f788b7c60f2912e5247d531fd3f6180cb43c352161110c82f667f9ed541ed",
+        "WEIGHTS_0": "947d6787b1c678e17b09b3131fd6ef59f8ef70d27ae783d3c2e426f25af50dba",
+        "indices": "accec2ce79c132559e6a62f1b71b44f5c4f2d43183235298c7bf9e86cccff38c"
+      },
+      "Swimsuit_Top/0": {
+        "POSITION": "361aa5b042813191226e389bb44f41670ad150d481f64cbd17e9f96f15d1e8a1",
+        "NORMAL": "b5c42365cd70dc652eca11b1141da70dc7e0d10a961d4c10bee44e54b7a1f2ef",
+        "TEXCOORD_0": "94abcaf86f932cf3d3a65d3dba8cf4038c128723e5597b903f315dc5ccdea37d",
+        "JOINTS_0": "472154c156793bd970588bbc65e93e89fd49c44f7aec03a20f65974339bcd4c1",
+        "WEIGHTS_0": "9e453bd0390e655923467287fc6e71171fe1a4522c3c38f31f2f920ee62f61bd",
+        "indices": "8bd4d09fc097feec7e623bf4af249b80c5688ac6af508fa0e5e770847b45a4cd"
+      },
+      "Swimsuit_Bottom/0": {
+        "POSITION": "361aa5b042813191226e389bb44f41670ad150d481f64cbd17e9f96f15d1e8a1",
+        "NORMAL": "b5c42365cd70dc652eca11b1141da70dc7e0d10a961d4c10bee44e54b7a1f2ef",
+        "TEXCOORD_0": "94abcaf86f932cf3d3a65d3dba8cf4038c128723e5597b903f315dc5ccdea37d",
+        "JOINTS_0": "472154c156793bd970588bbc65e93e89fd49c44f7aec03a20f65974339bcd4c1",
+        "WEIGHTS_0": "9e453bd0390e655923467287fc6e71171fe1a4522c3c38f31f2f920ee62f61bd",
+        "indices": "fadf52911f14270f03bec4af0c2954c4aece42cccd5e993bd638a5fb67de6ef2"
+      },
+      "Swimsuit_Cords_Top/0": {
+        "POSITION": "3ed41f6e8c700bafe155978d0b71b133fc1003394a99c92690bc907dc468f186",
+        "NORMAL": "1c3e9c27d45771683990d85ae5274c0f5f26aea98542072d6ff4437619cb21fe",
+        "TEXCOORD_0": "6b3f0a66b7eaf884edd213653c7f5cda63a622e72e393163739c66b30993964e",
+        "JOINTS_0": "ff8c12a7ba0975e5a410963f2733993d7b81cd28833a2b3e5ca30785ed7c07f3",
+        "WEIGHTS_0": "6211df75f669c33797278679bae6bb554f0fc304908095f9323368faf7c58cda",
+        "indices": "52665e4821bba25ac6fb55fd393827f430412aa442eaeb20b8eaf230e3b0b43f"
+      },
+      "Swimsuit_Cords_Bottom/0": {
+        "POSITION": "3ed41f6e8c700bafe155978d0b71b133fc1003394a99c92690bc907dc468f186",
+        "NORMAL": "1c3e9c27d45771683990d85ae5274c0f5f26aea98542072d6ff4437619cb21fe",
+        "TEXCOORD_0": "6b3f0a66b7eaf884edd213653c7f5cda63a622e72e393163739c66b30993964e",
+        "JOINTS_0": "ff8c12a7ba0975e5a410963f2733993d7b81cd28833a2b3e5ca30785ed7c07f3",
+        "WEIGHTS_0": "6211df75f669c33797278679bae6bb554f0fc304908095f9323368faf7c58cda",
+        "indices": "8a0a7d7cfe7e187d312d64108e5192e60a000d3a8ecd43d8556ebb2d8ff72067"
+      }
+    },
+    "joints": 58,
+    "slots": {
+      "hairStyle": [
+        "bob",
+        "pony",
+        "waves"
+      ],
+      "bottom": [
+        "office",
+        "skirt",
+        "swimsuit"
+      ],
+      "top": [
+        "office",
+        "skirt",
+        "swimsuit"
+      ]
+    },
+    "accessories": [
+      "clips",
+      "wrap",
+      "cuff"
+    ],
+    "optionalNodes": 11
+  },
+  "environment": {
+    "owner": "RealVolumetric",
+    "source": "ASStore26\\RealVolumetric\\project\\Assets\\RealVolumetric\\Samples",
+    "manifest": "public/cathedral/provenance.json",
+    "manifestSha256": "bedb6a40d9af553c7364e74368e99b4b0d7c38e04c542f8aee4338c24efbaa03"
+  },
+  "viewer": {
+    "task-viewer-animation-optimizer.js": {
+      "source": "autorig-online/static/js/task-viewer-animation-optimizer.js",
+      "sha256": "7e0f21f3322dfa1d44a19cac2c7b4786d67152c81a50e6efa5fa0a8232971e6c"
+    },
+    "viewer-v3-contract.js": {
+      "source": "autorig-online/static/js/viewer-v3-contract.js",
+      "sha256": "e0b79dd9a0620714231f42de0b1b9a84694c601c85f61e7ab22682ed1ba54711"
+    },
+    "motions.glb": {
+      "source": "ASStore26/SuraProject/product/cgtrader_v1/dist_v2/Sura_AutoRig_Animated_Pack_v2.zip/Sura_AutoRig_Animated_Pack_v2/Sura_Swimsuit_StyleA_AutoRig_Animated.glb",
+      "originalSha256": "a92cfe45ce0619b6d8850491606de42aaae777eb784d0a1bd7b8894fae99e2be",
+      "sha256": "724618f7a6abcfe25225d3c2c605b0c03de0cd881c8794593ffc738ea1edd474",
+      "clips": [
+        "Idle",
+        "Walking",
+        "Running",
+        "Jump",
+        "Waving1",
+        "Hip Hop Dancing",
+        "Punching",
+        "Look Around"
+      ],
+      "transformation": "Keep animation channels and joint hierarchy only. Reindex referenced buffers."
+    }
+  },
+  "assets": {
+    "public/autorig/motions.glb": "724618f7a6abcfe25225d3c2c605b0c03de0cd881c8794593ffc738ea1edd474",
+    "public/cathedral/CathAshlar_Albedo.webp": "ad1d2d4f11956664532302c2a9be3de128a093597863c5100021b759c9664dd6",
+    "public/cathedral/CathAshlar_Mask.webp": "f97f215eb863dc8c294b013bc4e09d3122ef8fa4127511250d173e91dc3172a7",
+    "public/cathedral/CathAshlar_Normal.webp": "d0446bf542b97d3052c8c99cbbc44a98485c27506f39407fa7e42cebb25a11d8",
+    "public/cathedral/CathBrass_Albedo.webp": "bc1d41a4193945584917669e7a34e7821fc430cf28cc55ac7da0917ddcf6359f",
+    "public/cathedral/CathBrass_Mask.webp": "743d76843985713bb9753c5321a4aad42ac5ae9231b546e15c809d4ba16fa95e",
+    "public/cathedral/CathBrass_Normal.webp": "b18100b6b77ac16f9ffe23d9ef35d5e521dd56e35da67b179d444c536ca4b718",
+    "public/cathedral/CathCarpet_Albedo.webp": "3196d44318f7181188fa754d9c0c6aa83a57a5643542d8b50a6aee51f3f5acd9",
+    "public/cathedral/CathCarpet_Mask.webp": "03b8f8b6529888c77d3e21a4919f4c5d13c88cef571d34bb416a8245575e2629",
+    "public/cathedral/CathCarpet_Normal.webp": "9afce7e36bde0b59ff621c047de90adf490d10d2c91569ab1728987c26bdb2ad",
+    "public/cathedral/Cathedral.bin": "36cdf01b5081410282687ffdb3912bf091a4d3d5be18429bb700e8824f27f810",
+    "public/cathedral/Cathedral.json": "6afdbbc2131172279215ec6b038f8e4647835de2d93622b3f14d169dd650acca",
+    "public/cathedral/Cathedral_Indirect.png": "d4a3fd39a106c8436b4670d823575f995344799a339db4a42b81207cd040a929",
+    "public/cathedral/CathFloor_Albedo.webp": "f2ce2ea260e6ed004225b004dff3c6dc9ff99c48234fd65fe5b0fe27a0a2958c",
+    "public/cathedral/CathFloor_Mask.webp": "7e1601a21b74b5b82e6c2161c37ddce75aa402bbfbd6b8095d67216df130c4cf",
+    "public/cathedral/CathFloor_Normal.webp": "bd939ede15c7d20476ce611bd81923ee9dfabf6388234695a2d9dcda86ec265f",
+    "public/cathedral/CathIron_Albedo.webp": "878842fb0538a183a62bf2586162d11e23f39652da849cffb990af9b4d0b39fb",
+    "public/cathedral/CathIron_Mask.webp": "554e1010fe8c281d784090a4d125cc6a0bcb8df0f4896129109ba04fa853a9a1",
+    "public/cathedral/CathIron_Normal.webp": "7abffd2421c068f923767a397d9ba333b2c72b40f251a6422e4ae5b8f46d38b1",
+    "public/cathedral/CathOak_Albedo.webp": "375c3fb8976ccc5214714b8236341e9c864efcd6b9529370c9e38128cc2cac75",
+    "public/cathedral/CathOak_Mask.webp": "48dea5f28d9f879b7048b159cb682672429ff5f7813d89fe83d725edc5e57a7f",
+    "public/cathedral/CathOak_Normal.webp": "765c56804e2b2571535c97a919053f4558663ec2295a06e75d5791e982dea063",
+    "public/cathedral/CathPlaster_Albedo.webp": "5c04d12183ec9f431ff71b9f0a1fc5d4a409647093e27a3558fe202a2dae2a43",
+    "public/cathedral/CathPlaster_Mask.webp": "f32fc9092e251fba5569c73e5a8bf165ae5e0366a7db55d0ff22742823d49283",
+    "public/cathedral/CathPlaster_Normal.webp": "85f297369fd58d88726528d2f03ea15ae6f3a45d8409dc59bbb3b3b53b2d3c24",
+    "public/cathedral/CathStone_Albedo.webp": "9e5b39ecaede59fad625489c7ce23c90e1e24a0fe82a6cfc86fc0c8ae213b955",
+    "public/cathedral/CathStone_Mask.webp": "2dbbcb5c078490bb41aee07ef256c441bb5d40dcea0b788b82d230d27eedb93d",
+    "public/cathedral/CathStone_Normal.webp": "95f9b300de027e34a01f968caad7370701c8b87fe91c706c2e06d8dcecdbaad6",
+    "public/cathedral/provenance.json": "bedb6a40d9af553c7364e74368e99b4b0d7c38e04c542f8aee4338c24efbaa03",
+    "public/demo/ai.mp4": "15b71a2a8716593baf427187e0c74a8a8b3d89f6cd4b8aa5a401253b1fd2db40",
+    "public/demo/blocking.mp4": "45edc67b4b7458ae2178c0e3dacb7e13a911da78f4ae8769ea64643b58cdeceb",
+    "public/lighting/cathedral.rgba16f": "1791f68c8a7b18701c87d19c73913bf31ed2908bfaf5d1b52d1f4cb89dd2e163",
+    "public/logo.svg": "328a2c382038b3b2084d743166a56e66ca5c01c2532d2b0614c0dab8a5d190bc",
+    "public/motion/flying-kick.glb": "1fd93311f8a505db480daf46ab6a5f06bd62a2ab9a334c5ce074dc98ef24f5a8",
+    "public/motion/provenance.json": "b66dbc2e9ba2743c54877e1fda649d02e93a01a1cdf1ec92ff7d907ff1cd5148",
+    "public/RealSceneUnity.zip": "17f16d09cb128b002fd8b4423e42e2309d581a863debc8088b716d5721d3b2e5",
+    "public/sura/accessory-clips.webp": "44ae87875da079f1224298214e75deeb6e0abdbc4c62fb9c3b7601e084bbce04",
+    "public/sura/accessory-cuff.webp": "77dc45c8f21b3c159c9e9e455fde1b6e3c5ba66314d9013f2ab3c24f7640121b",
+    "public/sura/accessory-wrap.webp": "5e3cb257efcc52fca140e4b508739c5a0508791412ae108acf8d18258d47a06f",
+    "public/sura/bob.webp": "8d23c54e87019228f0e7aea320d14d5b8bbcad976d910963642dd1dca6db68fb",
+    "public/sura/bottom-office.webp": "be768ea22ff79e55817704ba5cc2bd9b5f89f9e822b721668a13785c10228b2b",
+    "public/sura/bottom-skirt.webp": "7e9660e11193170a0015ccef5884366126a60535250e76a348a38b4099a50568",
+    "public/sura/bottom-swimsuit.webp": "9c0303676b349d4b61534e3f50754b84176dda6a34f7f522eb28e635dfca7162",
+    "public/sura/office.webp": "f8d60275c6632d261d310781361b0789f683d07a8c440c1214f09fdd878c5535",
+    "public/sura/pony.webp": "882362e623250c78224ddc4fad1208053c8d6c25e8ad8648c8d763d1291be45d",
+    "public/sura/skirt.webp": "54c003bac73cd1271e48bac3aaf32938b618c96ec503cb7f955430f0c93a71f3",
+    "public/sura/sura.glb": "4addc993f9d083390264ac7fa9ac08d81e9f8b889d66fa6c6ec430086885c575",
+    "public/sura/swimsuit.webp": "6806e0e04aecbfb28b2ef89435e025899f594e8c4ff7bc5fc2f2bfa72cfe00d7",
+    "public/sura/top-office.webp": "bf7737b0aa3b30ffbc82c6c1ebcaaee9cd945ab35d68fa2a2e135621d28cbe5f",
+    "public/sura/top-skirt.webp": "d4e77ef7d4d9e60ff555a25e8f7b45e4d7ea8e46932a63f267af7f7b0c2755c7",
+    "public/sura/top-swimsuit.webp": "1a2dbd7ae709164d66c34dfae5a5f7a9eb16f35e77d2ab88f6aa0a15e06bdc09",
+    "public/sura/waves.webp": "88f5fa7b611e844045f1a371b21e364ba14e3a75c32b70378c728ff4f8565d30",
+    "public/transfer.html": "e177b56aedababeeacc406c015c83339c393fee7349b044e93e97ff77e6d0dab"
+  }
+}
