@@ -90,7 +90,7 @@ async function transfer(payload) {
           if(note)note.textContent='Preparing keyframe '+(i+1)+' of '+data.frames.length+'…'
         }
         media.frames.push(await mediaReference(checkedMedia(frame.rgb||frame,'image')))
-        if(frame.depth)media.depths.push(await mediaReference(checkedMedia(frame.depth,'image')))
+        media.depths.push(frame.depth ? await mediaReference(checkedMedia(frame.depth,'image')) : null)
         if(frame.portrait&&!seen.has(frame.portrait))seen.set(frame.portrait,await mediaReference(checkedMedia(frame.portrait,'image')))
         media.portraits.push(seen.get(frame.portrait)||null)
         media.contexts.push({view:frame.view,guide:frame.referenceGuide||''})

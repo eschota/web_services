@@ -1,3 +1,4 @@
+import {inputOptions,guideFrame,draftSize} from './frame-inputs.js'
 import {editKey} from './key-settings.js'
 import {approvedTake,clearApproval,toggleApproval,prepareStillReview} from './approvals.js'
 import {frameContext,frameReferences,intervalDirection} from './frame-context.js'
@@ -26,9 +27,12 @@ function aiSignature(doc,frame){
     objects.push(item)
   }
   const shot=doc.aiKeys?.find(k=>k.frame===frame)
-  const strengths=shot?.guideStrengths||doc.guideStrengths
-  const resolved=frameContext(doc,frame).view.objects
-  return {v:3,frame,...(strengths?{guideStrengths:strengths}:{}),...(shot?.lockFraming?{lockFraming:true}:{}),fps:doc.fps,...(doc.scenePrompt?{scenePrompt:doc.scenePrompt}:{}),
+  const {view,refs}=frameContext(doc,frame)
+  const options=inputOptions(doc,frame)
+  const resolved=view.objects
+  const [rgb,photo,depth]=view.guideStrengths
+  const inputs={rgb,blur:view.blur,depth:view.depthEnabled?depth:null,photo:refs.length?photo:null,scene:options.scene}
+  return {v:5,frame,draftSize,inputs,seed:shot?.seed,...(shot?.lockFraming?{lockFraming:true}:{}),fps:doc.fps,...(view.scenePrompt?{scenePrompt:view.scenePrompt}:{}),
     ...(resolved.length?{subjectContext:resolved}:{}),lighting:doc.lighting,lightingRevision:doc.bake?.createdAt??doc.bake?.covered,
     camera:{...props(camera,['position','target','lens']),follow:camera.follow,aperture:camera.aperture,manualFocus:camera.manualFocus},
     objects}
@@ -59,8 +63,8 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
   }
   const store=()=>{
     if(active!==getDoc()||!active?.id)return
-    const {aiKeys,aiVideos,aiCache,autoVideo}=active
-    try{sessionStorage.setItem('rs.draft.'+active.id,JSON.stringify({aiKeys,aiVideos,aiCache,autoVideo,updatedAt:active.updatedAt}))}catch{}
+    const {aiKeys,aiVideos,aiCache,autoVideo,aiInputDrafts}=active
+    try{sessionStorage.setItem('rs.draft.'+active.id,JSON.stringify({aiKeys,aiVideos,aiCache,autoVideo,aiInputDrafts,updatedAt:active.updatedAt}))}catch{}
   }
   const queue=createAIQueue({capture,render,changed(key){
     if(!active)return
@@ -82,24 +86,30 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
     state.exporting=true
     clearHover()
     try{
-      await stage.begin(1792,1008)
+      await stage.begin(draftSize.guideWidth,draftSize.guideHeight)
       doc.frame=frame
       stage.evaluate()
       const canvas=stage.renderer.domElement
       stage.setPass('beauty');stage.draw()
       const entry=still(frame)
-      if(entry){
+      const makeThumb=()=>{
         const miniature=document.createElement('canvas')
         miniature.width=384;miniature.height=216
         miniature.getContext('2d').drawImage(canvas,0,0,384,216)
-        entry.guideThumb=miniature.toDataURL('image/jpeg',.83)
+        return miniature.toDataURL('image/jpeg',.83)
       }
-      const rgb=png(canvas)
-      stage.setPass('depth');stage.draw()
-      const depth=png(canvas)
+      if(entry)entry.guideThumb=makeThumb()
+      const options=inputOptions(doc,frame)
+      const rgb=png(guideFrame(canvas,options.blur))
+      let depth=null
+      if(options.depth){
+        stage.setPass('depth');stage.draw()
+        depth=png(canvas)
+        if(entry)entry.depthThumb=makeThumb()
+      }else if(entry)delete entry.depthThumb
       // toBlob snapshots synchronously. Give the editor back its viewport
       // before PNG encoding and network I/O finish in the background.
-      return Promise.all([rgb,depth,frameReferences(doc,frame)]).then(([rgb,depth,context])=>({rgb,depth,...context,guideStrengths:entry?.guideStrengths||doc.guideStrengths,lockFraming:entry?.lockFraming,width:1792,height:1008}))
+      return Promise.all([rgb,depth,frameReferences(doc,frame)]).then(([rgb,depth,context])=>({rgb,depth,...context,width:draftSize.width,height:draftSize.height}))
     }finally{
       doc.frame=oldFrame
       stage.setPass(oldPass)
@@ -129,23 +139,36 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
       for(const key of active.aiKeys)if(key.frame<=active.end)schedule(key)
     },110)
   }
-  function setPrompt(frame,value){
-    if(!active||state.loading||state.exporting)return
+  function setPrompt(frame,value){updateShot(frame,{prompt:value})}
+  function updateShot(frame,change){
+    if(!active||state.loading||state.exporting||!Number.isInteger(frame)||frame<1||frame>active.end)return
     let key=still(frame)
-    if((key?.prompt||'')===value)return
-    if(!key&&!value.trim())return
+    const before=key?.inputs??active.aiInputDrafts?.[frame]
+    const inputs=change.inputs??before
+    const value=String(change.prompt??key?.prompt??'').slice(0,4000)
+    const promptChanged=(key?.prompt||'')!==value
+    if(!promptChanged&&JSON.stringify(inputs)===JSON.stringify(before))return
+    if(!key&&!value.trim()&&!inputs)return
     checkpoint()
-    if(frame===active.frame&&value.trim())commitView()
-    if(!key){
-      key={frame,seed:199714,prompt:''}
-      active.aiKeys.push(key)
-      active.aiKeys.sort((a,b)=>a.frame-b.frame)
+    if(!value.trim()){
+      if(inputs)(active.aiInputDrafts??={})[frame]=structuredClone(inputs)
+      if(key)removeKey(frame,true)
+      else store()
+    }else{
+      if(frame===active.frame&&promptChanged)commitView()
+      if(!key){
+        key={frame,seed:199714,prompt:''}
+        active.aiKeys.push(key)
+        active.aiKeys.sort((a,b)=>a.frame-b.frame)
+      }
+      if(active.aiInputDrafts)delete active.aiInputDrafts[frame]
+      if(inputs)key.inputs=structuredClone(inputs)
+      key.prompt=value
+      schedule(key)
+      store()
     }
-    key.prompt=value
-    if(!keyText(key))removeKey(frame,true)
-    else schedule(key)
-    store()
     ui.update()
+    receipts?.(key)
   }
   function removeKey(frame,already=false){
     if(!already)checkpoint()
@@ -155,7 +178,7 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
     active.aiKeys=active.aiKeys.filter(k=>k.frame!==frame)
     active.aiVideos=active.aiVideos.filter(v=>v.start!==frame&&v.end!==frame)
     store()
-    ui.update()
+    ui.update();receipts?.()
   }
   function moveKey(from,to,copy){
     const source=still(from)
@@ -164,7 +187,8 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
     checkpoint()
     const {prompt,seed,videoMode,videoPrompt,guideStrengths,lockFraming}=source
     if(!copy)removeKey(from,true)
-    const key={frame:to,prompt,seed,videoMode,videoPrompt,guideStrengths,lockFraming}
+    const key={frame:to,prompt,seed,videoMode,videoPrompt,guideStrengths,lockFraming,inputs:structuredClone(source.inputs),inputVersion:source.inputVersion}
+    if(active.aiInputDrafts)delete active.aiInputDrafts[to]
     active.aiKeys.push(key)
     active.aiKeys.sort((a,b)=>a.frame-b.frame)
     seek(to)
@@ -228,15 +252,21 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
     }
     else if(typeof frame==='object'&&approvedTake(active))queue.retry(frame)
   }
+  function openKeySettings(frame){
+    const key=still(frame)
+    if(!key||state.exporting)return
+    editKey(key,active,patch=>{
+      checkpoint()
+      Object.assign(key,patch)
+      schedule(key);store();ui.update();receipts?.(key)
+    })
+  }
   ui=createAITimeline({timeline,getDoc,seek,setPrompt,removeKey,moveKey,generateVideo:video,retry,
-    keySettings(frame){
-      const key=still(frame)
-      if(!key||state.exporting)return
-      editKey(key,active,patch=>{
-        checkpoint()
-        Object.assign(key,patch)
-        schedule(key);store();ui.update()
-      })
+    keySettings:openKeySettings,waitingCount:queue.waitingCount,
+    async clearWaiting(){
+      const result=await queue.clearWaiting()
+      store();ui.update();persistResults()
+      notify(result.cancelled+' cleared · '+result.running+' already started'+(result.unknown?' · '+result.unknown+' unconfirmed':''))
     },
     reviewKey(frame){
       const key=still(frame)
@@ -267,12 +297,16 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
       }catch{}
     }
     prepareStillReview(doc)
+    // Opening an old review must not re-submit all its stills on the first unrelated edit.
+    for(const key of doc.aiKeys||[])if(key.signature?.v!==5&&['completed','pending','rendering','error'].includes(key.state)){
+      key.signature=structuredClone(aiSignature(doc,key.frame))
+      key.queuedPrompt=keyText(key)
+    }
     queue.attach(doc)
     ui.update()
   }
-  return {attach,update:()=>ui.update(),invalidate,store,apply(){
+  return {attach,updateShot,openKeySettings,update:()=>ui.update(),invalidate,store,apply(){
     for(const k of active.aiKeys)schedule(k)
     store();ui.update()
   },onReceipt(fn){receipts=fn}}
 }
-

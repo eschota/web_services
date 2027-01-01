@@ -26,14 +26,14 @@ function describe(reference) {
   return [kind, '“' + name + '”', view ? '(' + view + ')' : ''].filter(Boolean).join(' ')
 }
 
-export function sheetDescription(references = []) {
+export function sheetDescription(references = [], index = 2) {
   if (!references?.length) return ''
-  if (references.length === 1) return 'Image 2 has one reference for ' + describe(references[0]) + '.'
+  if (references.length === 1) return 'Image '+index+' has one reference for ' + describe(references[0]) + '.'
   const { columns, rows } = layout(references.length)
   const cells = references.map((reference, i) =>
     `R${Math.floor(i / columns) + 1}C${i % columns + 1} — ${describe(reference)}`)
   return [
-    `Image 2 has ${references.length} references in ${rows} rows and ${columns} columns, row-major from the top left.`,
+    `Image ${index} has ${references.length} references in ${rows} rows and ${columns} columns, row-major from the top left.`,
     cells.join('. ') + '.',
     'Match each cell only to its subject in image 1. Keep the original composition and do not draw the grid.',
   ].join(' ')

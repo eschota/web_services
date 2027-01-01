@@ -70,7 +70,7 @@ function limited(limit) {
 }
 
 export function createAIQueue({
-  capture, changed = () => {}, render, debounceMs = 2500, pollMs = 10000, maxPolls = 360
+  capture, changed = () => {}, render, debounceMs = 2500, pollMs = 3000, maxPolls = 1200
 }) {
   const captureOne = limited(1)
   const submit = limited(2)
@@ -89,6 +89,7 @@ export function createAIQueue({
 
   function notify(scene, key, patch) {
     if (context !== scene || scene.doc.id !== scene.id || lookup(key, scene) !== key) return
+    if(!running(patch.state)||patch.taskId&&key.taskId!==patch.taskId)delete key.farm
     if ('taskId' in patch) {
       if (patch.taskId) key.taskSceneId = scene.id
       else delete key.taskSceneId
@@ -152,7 +153,7 @@ export function createAIQueue({
   }
 
   function receipt(job, state, url = '') {
-    return { sceneId: job.scene.id, digest: job.digest, taskId: job.taskId || null, state, url, updatedAt: now() }
+    return { sceneId: job.scene.id, kind: job.kind, digest: job.digest, taskId: job.taskId || null, state, url, updatedAt: now() }
   }
 
   function finish(job, state, details = {}) {
@@ -181,10 +182,14 @@ export function createAIQueue({
           finish(job, 'error', { error: result.error || 'The renderer returned no usable result.' })
         } else {
           job.errors = 0
-          if (job.state !== result.state) {
-            job.state = result.state
-            remember(job.scene, receipt(job, job.state))
-            broadcast(job, { state: job.state })
+          const transition=job.state!==result.state
+          if(transition){
+            job.state=result.state
+            remember(job.scene,receipt(job,job.state))
+          }
+          if(transition||JSON.stringify(job.farm)!==JSON.stringify(result.farm)){
+            job.farm=result.farm
+            broadcast(job,{state:job.state,farm:job.farm})
           }
           waitForStatus(job)
         }
@@ -212,17 +217,21 @@ export function createAIQueue({
           if (usable(job)) return capture(job.members.values().next().value.key.frame)
         })
         if (!usable(job)) return
-        if (!buffers?.rgb || !buffers.depth) throw new Error('Both RGB and depth captures are required.')
-        request = () => render.submitStill({ rgb: buffers.rgb, depth: buffers.depth, portrait: buffers.portrait, scenePrompt: buffers.scenePrompt, referenceGuide:buffers.referenceGuide,guideStrengths:buffers.guideStrengths,lockFraming:buffers.lockFraming,width:buffers.width,height:buffers.height,prompt, seed, signal })
+        if (!buffers?.rgb || (buffers.depthEnabled!==false && !buffers.depth)) throw new Error('Both RGB and depth captures are required.')
+        request = () => render.submitStill({ ...buffers, prompt, seed, signal })
       }
-      const submitted = await submit(() => usable(job) ? request() : null)
+      const submitted = await submit(() => {
+        if(!usable(job))return null
+        job.submitting=true
+        return request()
+      })
       if (!usable(job)) return
       if (!submitted?.id) throw new Error('The renderer did not return a task ID.')
       job.taskId = submitted.id
       job.state = 'pending'
       remember(job.scene, receipt(job, job.state))
       broadcast(job, { state: job.state, taskId: job.taskId, error: '' })
-      waitForStatus(job)
+      waitForStatus(job,Math.min(pollMs,1100))
     } catch (error) {
       finish(job, 'error', { error: messageOf(error) })
     }
@@ -234,7 +243,7 @@ export function createAIQueue({
     if (!job) {
       const resume = saved?.taskId && running(saved.state)
       job = {
-        digest, scene, members: new Set(), abort: new AbortController(),
+        digest, scene, kind:videoKey(op.key)?'video':'still', members: new Set(), abort: new AbortController(),
         state: resume ? saved.state : 'capturing', taskId: resume ? saved.taskId : null,
         checks: 0, errors: 0, timer: null
       }
@@ -441,13 +450,71 @@ export function createAIQueue({
     }
   }
 
+  function waiting() {
+    if(!context)return {keys:[],ids:new Set()}
+    const keys=context.doc.aiKeys.filter(k=>['scheduled','capturing','pending'].includes(k.state))
+    const ids=new Set(keys.filter(k=>k.taskSceneId===context.id&&k.taskId).map(k=>k.taskId))
+    // A newer edit may have replaced the key while an earlier job was waiting.
+    for(const entry of context.cache.values())if(entry.sceneId===context.id&&entry.kind==='still'&&entry.taskId&&entry.state==='pending')ids.add(entry.taskId)
+    return {keys,ids}
+  }
+  function waitingCount(){
+    const {keys,ids}=waiting()
+    return keys.filter(k=>!k.taskId).length+ids.size
+  }
+  async function clearWaiting(){
+    const scene=context
+    const {keys,ids}=waiting()
+    const totals={cancelled:0,running:0,unknown:0}
+    const outstanding=new Set()
+    const stop=key=>{
+      detach(scene.operations.get(slotFor(key)))
+      notify(scene,key,{state:'cancelled',taskId:null,digest:'',error:'',url:''})
+      totals.cancelled++
+    }
+    for(const key of keys){
+      if(key.taskId)continue
+      const job=scene.operations.get(slotFor(key))?.job
+      if(job?.submitting)outstanding.add(job)
+      else stop(key)
+    }
+    // Keep the receipt if the POST already left the browser. A GPU may have
+    // claimed it during the round trip, in which case polling must continue.
+    for(const job of outstanding){
+      await job.submission
+      if(job.taskId&&job.state==='pending')ids.add(job.taskId)
+    }
+    const pending=[...ids]
+    while(pending.length){
+      if(context!==scene||scene.id!==scene.doc.id)break
+      const batch=pending.splice(0,64)
+      const result=await render.cancelPending(batch)
+      for(const k of Object.keys(totals))totals[k]+=result[k]
+      if(result.cancelled===batch.length){
+        for(const entry of [...scene.cache.values()])if(entry.state==='pending'&&batch.includes(entry.taskId))
+          remember(scene,{...entry,state:'cancelled',updatedAt:now()})
+        for(const key of scene.doc.aiKeys)if(key.state==='pending'&&batch.includes(key.taskId)){
+          detach(scene.operations.get(slotFor(key)))
+          notify(scene,key,{state:'cancelled',taskId:null,digest:'',error:'',url:''})
+        }
+      }else if(!result.unknown){
+        // Mixed batches return counts only. Live keys still poll for their
+        // individual results. Do not offer a second cancel for obsolete IDs.
+        for(const entry of [...scene.cache.values()])if(entry.state==='pending'&&batch.includes(entry.taskId)
+            &&!scene.doc.aiKeys.some(k=>k.taskId===entry.taskId))
+          remember(scene,{...entry,state:'detached',updatedAt:now()})
+      }
+    }
+    return totals
+  }
+
   function dispose() {
     leave()
     disposed = true
   }
 
   return {
-    attach, dispose, cancel, retry, video,
+    attach, dispose, cancel, retry, video, waitingCount, clearWaiting,
     schedule: (frame, signature) => still(frame, signature, false),
     flush: async (frame, signature) => still(frame, signature, true)
   }

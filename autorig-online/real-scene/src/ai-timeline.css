@@ -313,3 +313,6 @@
 .rat-strip .rat-key.rat-approved{border-color:#65c99d}
 .rat-strip .rat-key.rat-approved::before{content:'✓';position:absolute;z-index:2;right:1px;top:0;padding:0 3px;border-radius:3px;color:#caffdd;background:#153827}
 .rat-strip .rat-approve[aria-pressed=true]{color:#71dfaf!important;background:#17392b!important;border-color:#347c58!important}
+.rat-strip .rat-clear-queue { width:auto; gap:3px; color:var(--rat-amber); padding:0 5px; font-variant-numeric:tabular-nums }
+.rat-strip .rat-clear-queue:hover { color:#ff967d; background:#512f28 }
+.rat-strip .rat-clear-queue[hidden] { display:none }

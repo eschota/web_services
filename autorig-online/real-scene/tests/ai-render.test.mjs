@@ -65,7 +65,7 @@ test('Qwen edit sends separate RGB and Z-depth references and keeps the input pr
   assert.match(body.prompt, /Warm candle light/)
   assert.equal(body.prompt_translate, false)
   assert.equal(body.seed, 804)
-  assert.deepEqual([body.width, body.height, body.wait_seconds], [1280, 720, 0])
+  assert.deepEqual([body.width, body.height, body.wait_seconds], [448, 256, 0])
   assert.deepEqual(await api.run(api.taskStatus(result.id)), { state: 'completed', url: still })
 })
 
@@ -175,17 +175,53 @@ test('a short automatic interval stays on MiniMax H3',async t=>{
   assert.equal(api.calls[0].body.image_url_end,end)
 })
 
-test('the scene portrait is the second Qwen reference and only the last input is depth',async t=>{
+test('Qwen gets layout, depth and identity in that exact order',async t=>{
   const api=await fixture(t,[{url:reference(1)},{url:reference(2)},{url:reference(3)},{task_id_string:task}])
   const scenePrompt='A real stone cathedral, one adult in an opaque black leather stunt suit.'
   await api.run(api.submitStill({rgb:png('rgb'),depth:png('depth'),portrait:png('portrait'),scenePrompt,prompt:'Kick as the camera crosses the nave.'}))
   const body=api.calls.at(-1).body
   assert.equal(body.image_url,reference(1))
   assert.deepEqual(body.reference_image_urls,[reference(2),reference(3)])
-  assert.match(body.prompt,/<image2> supplies facial identity/)
-  assert.match(body.prompt,/<image3> is the Z-depth/)
+  assert.match(body.prompt,/<image2> is the matching Z-depth/)
+  assert.match(body.prompt,/<image3> supplies appearance/)
+  assert.deepEqual(body.reference_strengths,[1,.8,1])
+  assert.deepEqual(body.reference_attenuate,[false,true,false])
+  assert.equal(await api.calls[1].body.text(),'depth')
+  assert.equal(await api.calls[2].body.text(),'portrait')
   assert.ok(body.prompt.includes(scenePrompt))
   assert.match(body.prompt,/camera crosses the nave/)
   assert.match(body.system_prompt,/cinematographer/)
 })
 
+test('disabled depth compacts the appearance slot, including a single RGB-only shot',async t=>{
+  const api=await fixture(t,[{url:reference(1)},{url:reference(2)},{task_id_string:task},{url:reference(3)},{task_id_string:task}])
+  await api.run(api.submitStill({rgb:png('color'),depthEnabled:false,portrait:png('face'),guideStrengths:[.9,.7,.8],camera:{lens:157},referenceGuide:'Image 3 has one reference for Sura.'}))
+  const body=api.calls.at(-1).body
+  assert.deepEqual(body.reference_image_urls,[reference(2)])
+  assert.deepEqual(body.reference_strengths,[.9,.7])
+  assert.deepEqual(body.reference_attenuate,[false,false])
+  assert.match(body.prompt,/Image 2 has one reference/)
+  assert.match(body.prompt,/157 mm/)
+  assert.doesNotMatch(body.prompt,/image3|Z-depth/i)
+  await api.run(api.submitStill({rgb:png('color'),depthEnabled:false}))
+  const alone=api.calls.at(-1).body
+  assert.deepEqual(alone.reference_image_urls,[])
+  assert.deepEqual(alone.reference_strengths,[1])
+  assert.doesNotMatch(alone.prompt,/image2|image3|Z-depth/i)
+})
+test('queue cancel sends only validated unique task IDs and reports server counts',async t=>{
+  const api=await fixture(t,[{success_bool:true,cancelled_int:1,running_int:0}])
+  await assert.rejects(api.cancelPending(['other-graph']),/Invalid/)
+  assert.deepEqual(await api.run(api.cancelPending([task,task])),{cancelled:1,running:0,unknown:0})
+  assert.equal(api.calls[0].path,'/api/ai/cancel')
+  assert.deepEqual(api.calls[0].body.task_ids,[task])
+})
+
+test('queue position, worker and real progress are available before the output URL',async t=>{
+  const api=await fixture(t,[
+    {status_string:'queued',queue_position_int:6,queue_length_int:19,progress_float:0,output_url_string:still},
+    {status_string:'rendering',node_string:'f15',progress_float:.47,stage_string:'sampling'},
+  ])
+  assert.deepEqual(await api.run(api.taskStatus(task)),{state:'pending',farm:{position:6,total:19,progress:0}})
+  assert.deepEqual(await api.run(api.taskStatus(task)),{state:'rendering',farm:{worker:'f15',progress:.47,stage:'sampling'}})
+})

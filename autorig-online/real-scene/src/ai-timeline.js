@@ -1,6 +1,6 @@
 import {approved,approvedTake} from './approvals.js'
 import {
-  Check, SlidersHorizontal, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, Film, Image, ImagePlus,
+  ListX, Check, SlidersHorizontal, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, Film, Image, ImagePlus,
   Link2, LoaderCircle, Maximize2, Pause, Play, RefreshCw, Sparkles, Trash2, createElement,
 } from 'lucide'
 import './ai-timeline.css'
@@ -12,6 +12,7 @@ const complete = item => !!item?.url && !failed(item) && !working(item)
 const interval = clip => clip.start + '–' + clip.end
 const progress = item => {
   if (!item) return ''
+  if (item.state === 'cancelled') return 'Cancelled'
   if (failed(item)) return 'Failed'
   if (working(item)) return /scheduled|queue|pending|wait/i.test(item.state) ? 'Queued' : 'Rendering'
   return item.url ? 'Ready' : 'Draft'
@@ -50,7 +51,7 @@ function syncLabel(node, value) {
 }
 
 export function createAITimeline({
-  timeline, getDoc, seek, setPrompt, removeKey, moveKey, generateVideo, retry, preview, reviewKey, keySettings, onAutoVideo, onVideoMode,
+  timeline, getDoc, seek, setPrompt, removeKey, moveKey, generateVideo, retry, preview, reviewKey, keySettings, onAutoVideo, onVideoMode, waitingCount, clearWaiting,
 }) {
   const ruler = timeline.querySelector('.tl-ruler')
   const windowRange = timeline.querySelector('.tl-overview-window')
@@ -79,6 +80,8 @@ export function createAITimeline({
   const settings=button(compose,'rat-key-settings',SlidersHorizontal,'Keyframe settings')
   const accept=button(compose,'rat-approve',Check,'Approve keyframe for video')
   const redo = button(compose, 'rat-retry', RefreshCw, 'Regenerate this image')
+  const clearQueue=button(compose,'rat-clear-queue',ListX,'Clear this scene’s waiting images')
+  const queueSize=element(clearQueue,'span','rat-queue-size')
   const remove = button(compose, 'rat-remove', Trash2, 'Delete this AI key')
 
   const keyRail = element(strip, 'div', 'rat-rail rat-key-rail')
@@ -383,9 +386,17 @@ export function createAITimeline({
     currentVideo = movie && url ? item : null
     if (!url) fallbackImage(doc)
     controls.hidden = !currentVideo
-    const name = movie ? 'Clip ' + interval(item) : item ? (item.url?'Key ':'3D guide ') + item.frame : 'Viewport'
+    const name = movie ? 'Clip ' + interval(item) : item ? (item.url?'Key ':item.previousUrl?'Last image ':'3D guide ') + item.frame : 'Viewport'
     syncLabel(kind, name)
-    syncLabel(status, progress(item))
+    const farm=item?.farm
+    let phase=progress(item)
+    if(item?.state==='pending'&&farm?.position>0)phase+=' #'+farm.position+(farm.total?' / '+farm.total:'')
+    if(item?.state==='rendering'){
+      if(farm?.worker)phase+=' · '+farm.worker
+      if(farm?.progress>0)phase+=' '+Math.round(farm.progress*100)+'%'
+    }
+    status.title=farm?.stage||phase
+    syncLabel(status,phase)
     status.dataset.status = progress(item)
     const tip = String(item?.prompt || (movie && byFrame(item.start)?.prompt) || '')
     viewport.title = tip
@@ -433,6 +444,10 @@ export function createAITimeline({
     next.disabled = !keys.some(k => k.frame > f)
     redo.disabled = !key?.prompt || working(key)
     remove.disabled = !key
+    const count=waitingCount?.()||0
+    clearQueue.hidden=!count
+    syncLabel(queueSize,String(count))
+    label(clearQueue,'Clear '+count+' waiting image jobs in this scene · Running renders finish')
     apply.hidden = !!key
     const ready=approvedTake(doc)
     settings.hidden=!key
@@ -483,6 +498,11 @@ export function createAITimeline({
     else input.focus()
   })
   on(settings,'click',()=>{commitPrompt();keySettings?.(frame())})
+  on(clearQueue,'click',()=>invoke(async()=>{
+    if(clearQueue.disabled)return
+    clearQueue.disabled=true
+    try{await clearWaiting?.()}finally{clearQueue.disabled=false}
+  }))
   on(accept,'click',()=>invoke(()=>reviewKey?.(frame())))
   on(redo, 'click', () => {
     const current = frame()

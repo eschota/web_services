@@ -1,134 +1,381 @@
-import {suraItem,suraMeshes,setSuraStyle} from './sura.js'
-import {layersKey,layersFor,wardrobeOptions} from './inspector.js'
+import { ArrowUp, Box, Gem, Layers, Pin, Plus, Scissors, Shirt, X, createElement } from 'lucide'
+import { layersFor, wardrobe, wardrobeSlots } from './inspector.js'
+import { suraItem, suraMeshes, suraSlot } from './sura.js'
+import { esc, notify } from './ui.js'
+import './garment-hover.css'
 
-// The lock represents one slot on one instance. Replacing a mesh, changing
-// its silhouette or intersecting a different layer cannot invalidate this key.
-export function installGarmentHover(canvas,{stage,state,object,checkpoint,refresh}) {
-  let focus=null, latest=null, raf=0, delta=0, lastWheel=0, anchor=null, latched=null
-  function clear(keepWheel=false){
-    if(keepWheel!==true)latched=null
-    if(raf)cancelAnimationFrame(raf)
-    raf=0;latest=null;anchor=null;delta=0
-    if(!focus)return
-    focus=null
-    stage.outline([])
+const tabs = {
+  top: ['Tops', Shirt], bottom: ['Bottoms', null],
+  hairStyle: ['Hairstyles', Scissors], accessory: ['Accessories', Gem]
+}
+const trousers = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M6 3h12l2 18h-6l-2-10-2 10H4L6 3ZM6 7h12M12 3v4"/></svg>'
+const glyph = icon => icon ? createElement(icon).outerHTML : trousers
+const control = (action, icon, label, pressed) =>
+  '<button type="button" data-outfit-action="' + esc(action) + '" title="' + esc(label) +
+  '" aria-label="' + esc(label) + '"' + (pressed === undefined ? '' : ' aria-pressed="' + pressed + '"') +
+  '>' + glyph(icon) + '</button>'
+
+function targetFromHit(hit, stage) {
+  if (!hit?.mesh) return null
+  const runtime = stage.findRuntime(hit.id)
+  if (!runtime) return null
+  const tag = hit.mesh.userData
+  if (typeof tag.sceneAttachment === 'string') {
+    return { id: hit.id, runtime, kind: 'attachment', slot: tag.socketId, item: tag.sceneAttachment }
   }
-  function meshes(target){
-    const {runtime:r,kind,slot,item}=target
-    if(kind==='native')return suraMeshes(r.source,slot,item)
-    if(kind==='variant')return r.variants.meshes(slot,item)
-    const nodes=[]
-    r.source.traverseVisible(n=>{if(n.isMesh&&n.userData.sceneAttachment===item)nodes.push(n)})
-    return nodes
+  if (runtime.sura) {
+    const garment = suraItem(runtime.source, hit.mesh)
+    const slot = garment?.slot || suraSlot(hit.mesh, hit.point, runtime.source) || 'top'
+    return { id: hit.id, runtime, kind: 'native', slot, item: garment?.item }
   }
-  function resolve(e){
-    const h=stage.pick(e,true,true)
-    if(!h)return null
-    const r=stage.findRuntime(h.id)
-    if(!r)return null
-    const tags=h.mesh.userData
-    let found,kind
-    if(typeof tags.sceneAttachment==='string'){
-      kind='attachment'
-      found={slot:tags.socketId,item:tags.sceneAttachment}
-    }else if(r.sura){
-      kind='native'
-      found=suraItem(r.source,h.mesh)
-    }else{
-      kind='variant'
-      found=r.variants?.hit(h.mesh)
-    }
-    return found?{...found,kind,runtime:r,id:h.id}:null
-  }
-  function follow(e){
-    if(anchor&&Math.hypot(e.clientX-anchor.x,e.clientY-anchor.y)<9)return
-    anchor=null
-    const next=resolve(e)
-    if(!next){clear(true);return}
-    if(focus?.id===next.id && focus.kind===next.kind&&focus.slot===next.slot&&focus.item===next.item)return
-    focus=next
-    delta=0
-    stage.outline(meshes(next))
-  }
-  function allowed(){
-    return !stage.busy && !state.loading && !state.exporting && !state.baking && !state.playing &&
-      stage.pass==='beauty' && state.tool==='select' && !document.querySelector('dialog[open]')
-  }
-  function move(e){
-    if(!allowed()||e.buttons||e.pointerType==='touch'){clear(true);return}
-    latest=e
-    if(!raf)raf=requestAnimationFrame(()=>{
-      raf=0
-      if(latest&&allowed())follow(latest)
-    })
-  }
-  function wheel(e){
-    if(e.ctrlKey||e.metaKey||e.altKey||!e.deltaY||!allowed()){clear();return}
-    if(raf){cancelAnimationFrame(raf);raf=0}
-    // A replacement can force a fresh browser hit-test (pointerleave/enter).
-    // Keep the scroll target separately from the transient paint selection.
-    if(latched&&Math.hypot(e.clientX-latched.x,e.clientY-latched.y)<10
-      &&latched.focus.runtime===stage.findRuntime(latched.focus.id)){
-      focus=latched.focus
-      anchor={x:latched.x,y:latched.y}
-    }else{
-      latched=null
-      follow(e)
-    }
-    if(!focus)return
-    const {kind,id,slot,item,runtime:r}=focus
-    const o=object(id)
-    if(!o||!o.visible||r!==stage.findRuntime(id)){clear();return}
-    const ext=kind==='attachment'?o.sockets?.find(s=>s.id===slot)?.attachments:null
-    const group=kind==='variant'?r.variants.slots.find(g=>g.slot===slot):null
-    const choices=kind==='native'?wardrobeOptions[slot].map(x=>x[0]):group?.items??ext?.map(x=>x.id)
-    if(!choices||choices.length<2)return
-    e.preventDefault()
-    e.stopImmediatePropagation()
-    anchor??={x:e.clientX,y:e.clientY}
-    latched={...anchor,focus}
-    const now=performance.now()
-    if(now-lastWheel>220||Math.sign(delta)!==Math.sign(e.deltaY))delta=0
-    lastWheel=now
-    delta+=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?120:1)
-    if(Math.abs(delta)<32)return
-    const direction=Math.sign(delta)
-    delta=0
-    const active=kind==='native'?layersFor(o,slot):group?.active??ext.filter(x=>x.visible!==false).map(x=>x.id)
-    const start=choices.indexOf(item)
-    let index=start
-    for(let i=0;i<choices.length;i++){
-      index=(index+direction+choices.length)%choices.length
-      if(!active.includes(choices[index]))break
-    }
-    const next=choices[index]
-    if(start<0||next===item)return
-    checkpoint()
-    const updated=active.map(x=>x===item?next:x)
-    if(kind==='native'){
-      o[layersKey(slot)]=updated
-      o[slot]=updated.at(-1)||'none'
-      setSuraStyle(r.source,o)
-      if(state.selected===id)r.sockets.selectSocket(slot)
-    }else if(kind==='variant'){
-      r.variants.select(slot,updated)
-    }else{
-      for(const x of ext) x.visible=updated.includes(x.id)
-      r.sockets.sync(o).catch(console.error)
-    }
-    focus.item=next
-    stage.outline(meshes(focus))
-    stage.evaluate({keepView:true})
-    refresh(o)
-  }
-  canvas.addEventListener('pointermove',move)
-  canvas.addEventListener('wheel',wheel,{capture:true,passive:false})
-  canvas.addEventListener('pointerleave',()=>clear(true))
-  canvas.addEventListener('pointercancel',()=>clear(true))
-  canvas.addEventListener('pointerdown',()=>clear())
-  window.addEventListener('blur',()=>clear(true))
-  window.addEventListener('pointerdown',()=>{latched=null},true)
-  window.addEventListener('keydown',e=>{if(e.key==='Escape'||e.ctrlKey||e.metaKey)clear()})
-  return {clear}
+  const variant = runtime.variants?.hit(hit.mesh)
+  return variant ? { ...variant, kind: 'variant', id: hit.id, runtime } : null
 }
 
+function outlinedMeshes(target) {
+  if (!target?.item) return []
+  const { kind, runtime, slot, item } = target
+  if (kind === 'native') return suraMeshes(runtime.source, slot, item)
+  if (kind === 'variant') return runtime.variants.meshes(slot, item)
+  const nodes = []
+  runtime.source.traverseVisible(node => {
+    if (node.isMesh && node.userData.sceneAttachment === item) nodes.push(node)
+  })
+  return nodes
+}
+
+function swatchButtons(actor, slot) {
+  const source = document.createElement('template')
+  source.innerHTML = wardrobe(actor, slot)
+  const choices = document.createDocumentFragment()
+  const active = layersFor(actor, slot)
+  for (const button of source.content.querySelectorAll('button[data-do]')) {
+    const item = button.dataset.do.split(':').at(-1)
+    if (item === 'remove') continue
+    const name = button.getAttribute('aria-label')
+    const selected = active.includes(item)
+    const swatch = document.createElement('div')
+    swatch.className = 'rs-outfit-swatch'
+    swatch.dataset.item = item
+    button.removeAttribute('data-do')
+    button.dataset.outfitAction = 'wear'
+    button.type = 'button'
+    button.className = 'rs-outfit-image'
+    button.title = name
+    button.setAttribute('aria-pressed', String(selected))
+    const fallback = button.querySelector('span')
+    if (fallback) fallback.innerHTML = glyph(tabs[slot][1])
+    swatch.append(button)
+    if (selected) {
+      swatch.insertAdjacentHTML('beforeend', control('remove', X, 'Remove ' + name))
+      if (active.length > 1 && item !== active.at(-1)) {
+        swatch.insertAdjacentHTML('beforeend', control('raise', ArrowUp, 'Bring ' + name + ' to front'))
+      }
+    }
+    choices.append(swatch)
+  }
+  return choices
+}
+
+export function installGarmentHover(canvas, { stage, state, object, checkpoint, refresh, styleChange, openSocket }) {
+  const viewport = canvas.closest('#viewport') || canvas.parentElement
+  const panel = document.createElement('div')
+  panel.className = 'rs-outfit'
+  panel.setAttribute('role', 'region')
+  panel.setAttribute('aria-label', 'Outfit')
+  panel.hidden = true
+  viewport.append(panel)
+  const listeners = new AbortController()
+  const listen = (node, event, fn, options = {}) =>
+    node.addEventListener(event, fn, { ...options, signal: listeners.signal })
+  let currentId = null, slot = 'top', pinned = false, selectedOpen = false
+  let pointer = null, raf = 0, hideTimer = 0, changeTimer = 0, suggested = ''
+  let overPanel = false, focus = null, stamp = '', dismissed = null
+  let lastSelected = state.selected
+
+  function enabled() {
+    return !stage.busy && !state.loading && !state.exporting && !state.baking && !state.playing &&
+      stage.pass === 'beauty' && !document.querySelector('dialog[open]')
+  }
+  function eligible(id) {
+    const item = id && object(id)
+    const runtime = item && stage.findRuntime(id)
+    return !!(item?.visible && (runtime?.sura || runtime?.sockets || runtime?.variants))
+  }
+  function updateToolbar() {
+    const el = document.querySelector('[data-outfit-toggle]')
+    if (!el) return
+    el.disabled = !eligible(state.selected) && panel.hidden
+    el.classList.toggle('active', !panel.hidden)
+    el.setAttribute('aria-pressed', String(!panel.hidden))
+  }
+  function button() {
+    return '<button type="button" class="square' + (panel.hidden ? '' : ' active') +
+      '" title="Outfit" aria-label="Outfit" aria-pressed="' + !panel.hidden + '" data-outfit-toggle' +
+      (!eligible(state.selected) && panel.hidden ? ' disabled' : '') + '>' + glyph(Shirt) + '</button>'
+  }
+  function cancelTimers() {
+    clearTimeout(changeTimer)
+    clearTimeout(hideTimer)
+    changeTimer = hideTimer = 0
+    suggested = ''
+  }
+  function outline(target) {
+    if (!target && !focus) return
+    if (focus?.id === target?.id && focus?.runtime === target?.runtime && focus?.kind === target?.kind &&
+        focus?.slot === target?.slot && focus?.item === target?.item) return
+    focus = target
+    stage.outline(outlinedMeshes(target))
+  }
+  function clear() {
+    if (raf) cancelAnimationFrame(raf)
+    pointer = null
+    raf = 0
+    cancelTimers()
+    outline(null)
+    overPanel = pinned = selectedOpen = false
+    currentId = null
+    panel.hidden = true
+    stamp = ''
+    updateToolbar()
+  }
+  function closeByUser() {
+    dismissed = currentId
+    clear()
+  }
+  function deferHide() {
+    clearTimeout(changeTimer)
+    suggested = ''
+    if (pinned || selectedOpen || overPanel || panel.hidden || hideTimer) return
+    hideTimer = setTimeout(() => {
+      hideTimer = 0
+      if (!pinned && !selectedOpen && !overPanel && !panel.matches(':focus-within')) clear()
+    }, 850)
+  }
+  function update() {
+    if (lastSelected !== state.selected) {
+      lastSelected = state.selected
+      if (!pinned && enabled() && eligible(lastSelected) && stage.findRuntime(lastSelected)?.sura) {
+        show(lastSelected)
+        return
+      }
+      if (!pinned && selectedOpen && currentId !== lastSelected) clear()
+    }
+    updateToolbar()
+    if (panel.hidden) return
+    const actor = object(currentId)
+    const runtime = stage.findRuntime(currentId)
+    if (!enabled() || !actor?.visible || !runtime?.sura) {
+      clear()
+      return
+    }
+    const attachments = actor.sockets?.find(entry => entry.id === slot)?.attachments || []
+    const layers = layersFor(actor, slot)
+    const version = JSON.stringify([currentId, actor.name, slot, pinned, !!state.stack, layers,
+      attachments.map(entry => [entry.id, entry.name, entry.visible])])
+    if (stamp === version) return
+    stamp = version
+    const options = wardrobeSlots.map(name => control('slot:' + name, tabs[name][1], tabs[name][0], name === slot)).join('')
+    panel.innerHTML = '<div class="rs-outfit-line">' +
+      '<div class="rs-outfit-tabs" role="group" aria-label="Outfit categories">' + options + '</div>' +
+      '<div class="rs-outfit-divider"></div><div class="rs-outfit-items"></div>' +
+      '<div class="rs-outfit-end">' + control('add', Plus, 'Attach a model to ' + tabs[slot][0]) +
+      control('stack', Layers, 'Stack items', !!state.stack) + '</div>' +
+      '<div class="rs-outfit-end">' + control('pin', Pin, pinned ? 'Unpin outfit' : 'Pin outfit', pinned) +
+      control('close', X, 'Close outfit') + '</div></div>'
+    panel.setAttribute('aria-label', 'Outfit · ' + actor.name + ' · ' + tabs[slot][0])
+    panel.querySelector('.rs-outfit-items').append(swatchButtons(actor, slot))
+    if (attachments.length) {
+      const rows = attachments.map(layer =>
+        '<div class="rs-outfit-extra" data-item="' + esc(layer.id) + '">' +
+        '<button type="button" data-outfit-action="editAttachment" title="' + esc(layer.name) + '">' +
+        glyph(Box) + '<span class="ellipsis">' + esc(layer.name) + '</span></button>' +
+        control('detach', X, 'Remove ' + layer.name) + '</div>').join('')
+      panel.insertAdjacentHTML('beforeend', '<div class="rs-outfit-extras">' + rows + '</div>')
+    }
+    updateToolbar()
+  }
+  function openNative(id, nextSlot) {
+    cancelTimers()
+    currentId = id
+    slot = wardrobeSlots.includes(nextSlot) ? nextSlot : 'top'
+    panel.hidden = false
+    update()
+  }
+  function show(id, nextSlot) {
+    if (!eligible(id) || !enabled()) {
+      clear()
+      return
+    }
+    const runtime = stage.findRuntime(id)
+    if (!runtime.sura) {
+      clear()
+      openSocket?.(id, nextSlot || runtime.sockets?.selectedSocket)
+      return
+    }
+    dismissed = null
+    selectedOpen = true
+    outline(null)
+    openNative(id, nextSlot || runtime.sockets?.selectedSocket)
+  }
+  function follow(event) {
+    if (overPanel || !enabled() || state.tool !== 'select') return
+    const next = targetFromHit(stage.pick(event, true, true), stage)
+    if (!next || !object(next.id)?.visible) {
+      dismissed = null
+      outline(null)
+      deferHide()
+      return
+    }
+    if (pinned && next.id !== currentId) return
+    outline(next)
+    if (!next.runtime.sura || dismissed === next.id) {
+      deferHide()
+      return
+    }
+    clearTimeout(hideTimer)
+    hideTimer = 0
+    if (pinned) return
+    const nextSlot = wardrobeSlots.includes(next.slot) ? next.slot : 'top'
+    if (panel.hidden || next.id !== currentId) {
+      selectedOpen = false
+      openNative(next.id, nextSlot)
+    } else if (slot !== nextSlot) {
+      // Crossing a second garment on the way to the dock should not switch
+      // tabs immediately. A short dwell distinguishes a new hover from transit.
+      if (suggested === nextSlot) return
+      clearTimeout(changeTimer)
+      suggested = nextSlot
+      changeTimer = setTimeout(() => {
+        if (!overPanel && !pinned && next.id === currentId && enabled()) openNative(next.id, nextSlot)
+      }, 190)
+    } else {
+      clearTimeout(changeTimer)
+      suggested = ''
+    }
+  }
+  function move(event) {
+    if (!enabled() || event.buttons || event.pointerType === 'touch' || state.tool !== 'select') {
+      outline(null)
+      deferHide()
+      return
+    }
+    pointer = event
+    if (!raf) raf = requestAnimationFrame(() => {
+      raf = 0
+      if (pointer) follow(pointer)
+    })
+  }
+  function upload(id, target) {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.multiple = true
+    input.accept = '.glb,.gltf,.fbx,.vrm,.obj,.stl,.dae,.ply,.3ds,.usdz,.json,.bin,.mtl,.png,.jpg,.jpeg,.webp,.tga,.bmp,.ktx2,.dds,.hdr,.exr'
+    input.addEventListener('change', async () => {
+      if (!input.files.length || listeners.signal.aborted || !eligible(id)) return
+      try {
+        await openSocket?.(id, target, Array.from(input.files))
+        update()
+      } catch (error) {
+        notify(error.message)
+      }
+    }, { once: true, signal: listeners.signal })
+    input.click()
+  }
+  async function action(event) {
+    event.stopPropagation()
+    const target = event.target.closest('[data-outfit-action]')
+    if (!target || !currentId || !enabled()) return
+    const id = currentId
+    const actor = object(id)
+    const runtime = stage.findRuntime(id)
+    if (!runtime?.sura || !actor?.visible) return clear()
+    const command = target.dataset.outfitAction
+    const item = target.closest('[data-item]')?.dataset.item
+    cancelTimers()
+    outline(null)
+    if (command === 'close') return closeByUser()
+    if (command === 'pin') pinned = !pinned
+    if (command === 'stack') {
+      state.stack = !state.stack
+      refresh?.(actor)
+    }
+    if (command.startsWith('slot:')) {
+      slot = command.slice(5)
+      runtime.sockets?.selectSocket(slot)
+    }
+    if (command === 'add') return upload(id, slot)
+    if (command === 'editAttachment') {
+      runtime.sockets?.selectSocket(slot)
+      await openSocket?.(id, slot)
+    }
+    if (command === 'detach') {
+      const socket = actor.sockets?.find(entry => entry.id === slot)
+      const index = socket?.attachments.findIndex(layer => layer.id === item) ?? -1
+      if (index < 0) return
+      checkpoint?.()
+      socket.attachments.splice(index, 1)
+      await runtime.sockets.sync(actor)
+      stage.evaluate({ keepView: true })
+      refresh?.(actor)
+    }
+    if (command === 'wear' || command === 'remove' || command === 'raise') {
+      if (command !== 'wear' && !layersFor(actor, slot).includes(item)) return
+      await styleChange(id, slot, item, !!state.stack || event.shiftKey || command === 'raise', command === 'raise')
+    }
+    update()
+  }
+  function toolbarClick(event) {
+    if (!event.target.closest?.('[data-outfit-toggle]')) return
+    event.stopImmediatePropagation()
+    event.preventDefault()
+    if (panel.hidden) show(state.selected)
+    else closeByUser()
+  }
+  function preview(event) {
+    const target = event.target.closest('[data-item]')
+    if (!target || !currentId || !enabled()) {
+      outline(null)
+      return
+    }
+    const runtime = stage.findRuntime(currentId)
+    if (!runtime) return
+    const kind = target.classList.contains('rs-outfit-extra') ? 'attachment' : 'native'
+    outline({ runtime, kind, id: currentId, slot, item: target.dataset.item })
+  }
+
+  listen(canvas, 'pointermove', move)
+  listen(canvas, 'pointerleave', () => {
+    pointer = null
+    outline(null)
+    deferHide()
+  })
+  listen(canvas, 'pointercancel', () => { pointer = null; outline(null); deferHide() })
+  listen(canvas, 'pointerdown', () => { pointer = null; outline(null) })
+  listen(panel, 'pointerenter', () => {
+    overPanel = true
+    pointer = null
+    cancelTimers()
+  })
+  listen(panel, 'pointerleave', () => {
+    overPanel = false
+    outline(null)
+    deferHide()
+  })
+  for (const event of ['pointerdown', 'pointerup', 'dblclick']) listen(panel, event, e => e.stopPropagation())
+  listen(panel, 'pointerover', preview)
+  listen(panel, 'focusin', preview)
+  listen(panel, 'focusout', deferHide)
+  listen(panel, 'click', event => action(event).catch(error => notify(error.message)))
+  listen(document, 'click', toolbarClick, { capture: true })
+  listen(window, 'blur', () => { outline(null); deferHide() })
+  listen(window, 'keydown', event => { if (event.key === 'Escape' && !panel.hidden) closeByUser() })
+  return {
+    clear, show, update, button,
+    dispose() {
+      clear()
+      listeners.abort()
+      panel.remove()
+    }
+  }
+}

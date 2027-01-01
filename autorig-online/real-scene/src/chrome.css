@@ -109,3 +109,14 @@ dialog{color:#e8e8ec;background:#212228;border:1px solid #42444b;box-shadow:0 30
 #timeline .rat-key.rat-moving{cursor:grabbing;border-color:var(--accent);z-index:5;filter:brightness(1.2);box-shadow:0 3px 8px #0008}
 #timeline .rat-key.rat-moving .rat-key-number{font-size:11px;color:var(--accent)}
 
+.worn-items{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:0 14px 12px;border-bottom:1px solid var(--edge)}
+.worn-tile{position:relative;min-width:0}
+.worn-tile>button:first-child{display:flex;background:#313238;border:1px solid #42434c;border-radius:7px;width:100%;height:43px;overflow:hidden;padding:0}
+.worn-tile>button:first-child:hover{border-color:var(--accent);background:#393a41;color:#ffad69}
+.worn-tile img{width:100%;height:100%;object-fit:contain}
+.worn-tile .worn-clear.square{width:17px;height:17px;min-height:0;position:absolute;right:-3px;top:-4px;padding:0;border:1px solid #65656e;background:#222328;color:#e0e0e3;border-radius:50%;z-index:1}
+.worn-tile .worn-clear.square .icon{width:12px;height:12px}
+.worn-tile .worn-clear:hover{background:#7c3733;border-color:#e57d70}
+#tools{min-width:0}
+#tools .viewname span{max-width:clamp(80px,13vw,208px);text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+@media(max-width:1350px){#tools{gap:2px;padding-inline:7px}#tools .secondary{display:none}#tools .viewname span{max-width:120px}}

@@ -1,3 +1,4 @@
+import {draftSize} from './frame-inputs.js'
 import {stillDirection,cinemaSystem} from './identity.js'
 // The editor shares AutoRig's same-origin Nodes API. A source URL is a future
 // output address, so only the status endpoint can mark a task complete.
@@ -144,19 +145,20 @@ async function portraitUrl(blob,signal){
   signal?.throwIfAborted()
   return url
 }
-export async function submitStill({ rgb, depth, portrait, scenePrompt='', referenceGuide='',guideStrengths=[1,1,1],lockFraming=false, width=1280,height=720,prompt = '', seed = 0, signal }) {
+export async function submitStill({ rgb, depth, portrait, scenePrompt='', referenceGuide='',guideStrengths=[1,1,.8],depthEnabled=true,camera,lockFraming=false, width=draftSize.width,height=draftSize.height,prompt = '', seed = 0, signal }) {
   checkBlob(rgb, 'image/png', 'Color frame')
-  checkBlob(depth, 'image/png', 'Depth frame')
+  if(depthEnabled)checkBlob(depth, 'image/png', 'Depth frame')
   checkedSeed(seed)
   const colorUrl = await reference(rgb, signal)
+  const depthUrl = depthEnabled?await reference(depth, signal):null
   const identity=await portraitUrl(portrait,signal)
-  const depthUrl = await reference(depth, signal)
-  const direction=stillDirection({scenePrompt,prompt,hasPortrait:!!identity,referenceGuide,lockFraming})
+  const direction=stillDirection({scenePrompt,prompt,hasDepth:!!depthUrl,hasPortrait:!!identity,referenceGuide,lockFraming,camera})
+  const inputs=[[colorUrl,guideStrengths[0],false],[depthUrl,guideStrengths[2]??.8,true],[identity,guideStrengths[1],false]].filter(([url])=>url)
   return submit('/api/qwen-image', {
-    mode:'edit',image_url:colorUrl,reference_image_urls:[identity,depthUrl].filter(Boolean),
+    mode:'edit',image_url:colorUrl,reference_image_urls:inputs.slice(1).map(i=>i[0]),
     system_prompt:cinemaSystem,
-    reference_strengths:identity?guideStrengths:[guideStrengths[0],guideStrengths[2]],
-    reference_attenuate:identity?[false,false,true]:[false,true],
+    reference_strengths:inputs.map(i=>i[1]),
+    reference_attenuate:inputs.map(i=>i[2]),
     prompt: direction, prompt_translate: false, width, height, seed, wait_seconds: 0,
   }, signal)
 }
@@ -211,7 +213,24 @@ export async function taskStatus(id, { signal } = {}) {
     if (!url) return { state: 'error', error: 'The completed render has no media URL.' }
     return { state: 'completed', url: mediaUrl(url) }
   }
-  if (['rendering', 'running', 'processing'].includes(phase)) return { state: 'rendering' }
-  if (['pending', 'queued', 'waiting', 'accepted'].includes(phase)) return { state: 'pending' }
+  const farm={}
+  for(const [name,field] of [['position','queue_position_int'],['total','queue_length_int']]){
+    const v=result[field]
+    if(Number.isInteger(v)&&v>=0)farm[name]=v
+  }
+  if(result.node_string)farm.worker=String(result.node_string).slice(0,56)
+  if(result.stage_string)farm.stage=String(result.stage_string).slice(0,110)
+  if(Number.isFinite(result.progress_float))farm.progress=Math.min(1,Math.max(0,result.progress_float))
+  const detail=Object.keys(farm).length?{farm}:{}
+  if (['rendering', 'running', 'processing'].includes(phase)) return { state: 'rendering',...detail }
+  if (['pending', 'queued', 'waiting', 'accepted'].includes(phase)) return { state: 'pending',...detail }
   throw new Error('Unexpected render status. Check this task again.')
+}
+
+export async function cancelPending(ids) {
+  const task_ids=[...new Set(ids)]
+  if(!task_ids.length||task_ids.length>64||!task_ids.every(id=>TASK_ID.test(id)))throw Error('Invalid Scene task list.')
+  const outcome=await request('/api/ai/cancel',{body:{task_ids,reason:'Cleared from the Real Scene image queue'}})
+  if(outcome.success_bool!==true)throw Error('Could not verify the cancelled tasks.')
+  return {cancelled:outcome.cancelled_int||0,running:outcome.running_int||0,unknown:(outcome.unknown_int||0)+(outcome.denied_int||0)}
 }

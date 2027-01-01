@@ -311,3 +311,21 @@ test('the queue snapshots mutable signatures and restores unsaved task IDs from 
   await recovered.queue.flush(10, { lights: [1, 2, 3] })
   assert.equal(recovered.calls.still.length, 1)
 })
+
+test('changing queue position and progress on the same worker update the key and release its old metrics when ready',async t=>{
+  const doc=scene(frame(22))
+  const phases=[{state:'pending',farm:{position:8}},{state:'pending',farm:{position:5}},
+    {state:'rendering',farm:{worker:'f5',progress:.1}},{state:'rendering',farm:{worker:'f5',progress:.7}},
+    {state:'completed',url:'new-result'}]
+  const observed=[]
+  const {queue}=fixture(t,{status:async()=>{
+    observed.push(doc.aiKeys[0].farm)
+    return phases.shift()
+  }})
+  queue.attach(doc)
+  await queue.flush(22,{lens:105})
+  await until(()=>doc.aiKeys[0].state==='completed')
+  assert.deepEqual(observed,[undefined,{position:8},{position:5},{worker:'f5',progress:.1},{worker:'f5',progress:.7}])
+  assert.equal(doc.aiKeys[0].farm,undefined)
+  assert.equal(doc.aiKeys[0].url,'new-result')
+})

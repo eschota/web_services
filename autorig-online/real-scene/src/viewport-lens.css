@@ -1,0 +1,132 @@
+#viewportLabel:has(.rs-lens-hud) {
+  gap: 7px;
+  padding: 4px 5px 4px 9px;
+  max-width: calc(100% - 30px);
+  background: rgb(14 15 19 / 91%);
+  border: 1px solid rgb(255 255 255 / 13%);
+  box-shadow: 0 2px 9px #0004;
+}
+
+#viewportLabel:has(.rs-lens-hud) > span:first-of-type {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#viewportLabel .rs-lens-hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  pointer-events: auto;
+  flex: none;
+  white-space: nowrap;
+}
+
+.rs-lens-panel {
+  position: absolute;
+  z-index: 8;
+  width: min(274px, calc(100% - 16px));
+  max-height: calc(100% - 12px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  isolation: isolate;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: #1e1f25;
+  border: 1px solid #4c4d55;
+  box-shadow: 0 9px 30px #0008, inset 0 1px 0 #ffffff08;
+  padding: 11px 12px 9px;
+  color: #eff0f3;
+  font: 12px/1.35 Inter, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.rs-lens-panel button,
+#viewportLabel .rs-lens-hud button {
+  min-height: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  color: #d3d5dd;
+  background: none;
+  text-shadow: none;
+}
+
+#viewportLabel .rs-lens-hud button:hover,
+.rs-lens-panel button:hover { background: #393b43; color: white; }
+#viewportLabel .rs-lens-hud button:focus-visible,
+.rs-lens-panel :is(button, input):focus-visible {
+  outline: 1px solid var(--accent, #ff9a49);
+  outline-offset: 1px;
+}
+
+#viewportLabel .rs-lens-hud .rsl-trigger {
+  gap: 4px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+#viewportLabel .rs-lens-hud .rsl-trigger svg { color: #bfc2cd; width: 12px; height: 12px; }
+#viewportLabel .rs-lens-hud .rsl-trigger[aria-expanded=true],
+#viewportLabel .rs-lens-hud.rsl-scrub .rsl-trigger {
+  color: #ffb676;
+  background: #4f3523;
+  border-color: #815534;
+}
+
+#viewportLabel .rs-lens-hud .rsl-key,
+.rs-lens-panel .rsl-key { width: 24px; padding: 0; }
+#viewportLabel .rs-lens-hud .rsl-key svg,
+.rs-lens-panel .rsl-key svg { width: 15px; height: 15px; color: #c8cbd2; }
+#viewportLabel .rs-lens-hud.rsl-auto-on .rsl-key:not([aria-pressed=true]) svg { color: #ff936f; }
+#viewportLabel .rs-lens-hud .rsl-key[aria-pressed=true] svg,
+.rs-lens-panel .rsl-key[aria-pressed=true] svg {
+  color: var(--accent, #ff9a49);
+  fill: currentColor;
+  filter: drop-shadow(0 0 3px #ff9a4929);
+}
+
+.rs-lens-panel .rsl-title,
+.rs-lens-panel .rsl-values,
+.rs-lens-panel .rsl-navigation { display: flex; align-items: center; gap: 8px; }
+.rs-lens-panel .rsl-title strong { font-size: 13px; font-weight: 600; }
+.rs-lens-panel .rsl-auto { color: #ff9a81; font-size: 11px; font-weight: 600; }
+.rs-lens-panel .rsl-close { margin-left: auto; margin-right: -3px; padding: 0 3px; }
+.rs-lens-panel .rsl-values { margin: 11px 0 12px; }
+.rs-lens-panel input[type=range] { flex: 1 1 auto; width: 1px; min-width: 0; margin: 0; padding: 0; }
+.rs-lens-panel .rsl-exact { position: relative; width: 86px; flex: none; }
+.rs-lens-panel .rsl-exact input {
+  width: 100%;
+  height: 30px;
+  text-align: right;
+  padding: 3px 31px 3px 5px;
+  color: #fff;
+  background: #121317;
+  border-color: #43444e;
+  font-weight: 600;
+}
+.rs-lens-panel .rsl-exact span { position: absolute; right: 7px; top: 7px; color: #a7aab5; pointer-events: none; }
+.rs-lens-panel .rsl-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.rs-lens-panel .rsl-presets button { background: #2a2b33; border-color: #3b3d47; padding: 0; }
+.rs-lens-panel .rsl-presets button:hover { background: #353740; }
+.rs-lens-panel .rsl-presets button[aria-pressed=true] {
+  color: #ffbd81;
+  background: #493324;
+  border-color: #976039;
+}
+.rs-lens-panel .rsl-navigation { margin-top: 12px; padding-top: 8px; border-top: 1px solid #373942; gap: 3px; }
+.rs-lens-panel .rsl-frame { color: #bfc1cc; font-size: 11px; margin-right: auto; }
+.rs-lens-panel .rsl-navigation button { min-width: 28px; }
+.rs-lens-panel .rsl-navigation button:disabled { opacity: .35; }

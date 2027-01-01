@@ -1,7 +1,8 @@
+import {inputOptions} from './frame-inputs.js'
 import {bt,esc,modal} from './ui.js'
 
 export function editKey(key,doc,save){
-  const levels=key.guideStrengths||doc.guideStrengths||[1,1,1]
+  const levels=inputOptions(doc,key.frame).guideStrengths
   const rows=['3D layout','Photo','Depth'].map((name,i)=>
     '<label>'+name+'<input type="range" name="level'+i+'" min="0" max="1" step=".05" value="'+levels[i]+'" aria-label="'+name+' strength"><output>'+Number(levels[i]).toFixed(2)+'</output></label>'
   ).join('')
@@ -23,8 +24,8 @@ export function editKey(key,doc,save){
     const prompt=form.elements.cue.value.trim()
     if(!prompt)return
     save({prompt,seed:Number(form.elements.seed.value),lockFraming:form.elements.framing.checked,
+          inputs:{...key.inputs,depthStrength:form.elements.custom.checked?Number(sliders[2].value):key.guideStrengths?undefined:key.inputs?.depthStrength},inputVersion:2,
           guideStrengths:form.elements.custom.checked?sliders.map(s=>Number(s.value)):undefined})
     dlg.close()
   }
 }
-

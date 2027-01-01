@@ -1,11 +1,11 @@
+import {inputOptions} from './frame-inputs.js'
 import {modal,esc,bt,icon,renderIcons} from './ui.js'
 import './direction.css'
 
 export const cathedralDirection = [
-  'A live-action martial arts sequence photographed on location in an immense Gothic cathedral. A single performer, Sura, an adult woman with long black hair. Match her face to the portrait, preserving her individual features, warm brown eyes, a narrow silver septum ring, dark eyeliner, golden olive skin, full lips and the pair of small pink hair clips. In rear views show the back of her head. Her hair lifts behind her with the momentum of the jump. Her expression is concentrated and controlled.',
-  'On every frame, disregard wardrobe from both guide images. Dress the performer completely in the following costume, which is defined exclusively by this scene direction. A completely opaque, jet-black, high-gloss latex stunt catsuit, molded as one continuous smooth piece from the closed high collar to the gloved fingertips and black flat-soled boots. The material follows the shape of each separate limb. From waist to ankles it is a single fitted pair of leggings integrated with the torso. Ignore the draped silhouette around the hips and replace it with two separate articulated legs. Integrated opaque black stunt boots have a continuous closed, rounded toe and a thin protective sole. Long uninterrupted softbox highlights flow over the arms and legs. Absolutely no visible seams, stitch lines, hems, zipper, pockets, belts, panels, leather texture, exposed midriff or bare feet. Keep this costume identical across every frame. No red skirt, white top, armour or logos.',
-  'A long stone nave, massive weathered limestone columns, a deep red aisle runner, a black and cream chequered floor, carved wooden pews and an altar backed by luminous stained glass. Preserve the architecture and object positions from the layout. Angle of the daylight follows the guide. Cool indirect skylight in the vault, warm narrow sunbeams across fine dust, candlelight near the altar. Subtle coloured light on the stone, true contact shadows and restrained reflections in polished floor tiles.',
-  'Feature-film photography on a large sensor with a 35 mm film response. Keep the actual lens perspective, camera height, crop and physical proportions of each guide. Natural skin pores, fine individual strands, real eyes, small imperfections, dimensional blacks, soft highlight roll-off and delicate grain. Sharp subject and high-speed shutter frozen at peak action. The camera circles the suspended kick while the performer barely moves. Background parallax must come from the moving camera. One coherent space, no additional people, graphics, text, titles, CG gloss or illustration.'
+  'At dawn, the last bell fades inside an empty Gothic cathedral. Somewhere beyond the altar a latch clicks. Sura knows she has been followed. She is the only person in the nave. Her attention stays fixed on the unseen threat.',
+  'Replace the rehearsal clothes with a fully opaque jet-black latex stunt suit, seamless from the closed high collar through the smooth sleeves and fitted gloves. Continuous glossy highlights, no stitching or zippers.',
+  'A stained-glass window casts cold light across her face. A fine amber rim separates black hair from weathered stone. Candles glint in tarnished brass. Dust hangs above the dark red aisle runner. Restrained contrast, soft halation, natural skin texture.'
 ].join('\n\n')
 
 export {setStuntDirections} from './stunt-cues.js'
@@ -18,7 +18,7 @@ export function directionLabel(doc){
 
 export function openDirection(doc,apply) {
   const kick=doc.objects.some(o=>o.kickSubject)
-  const levels=doc.guideStrengths||[1,1,1]
+  const levels=inputOptions(doc,-1).guideStrengths
   const sliders=['3D layout','Photo','Depth'].map((name,i)=>
     '<label>'+name+'<input type="range" name="level'+i+'" min="0" max="1" step=".05" value="'+levels[i]+'" aria-label="'+name+' strength"><output>'+Number(levels[i]).toFixed(2)+'</output></label>'
   ).join('')
@@ -40,7 +40,7 @@ export function openDirection(doc,apply) {
   story.value=doc.scenePrompt||''
   if(kick)form.querySelector('#stunt-look').onclick=()=>{
     story.value=cathedralDirection
-    inputs.forEach((item,i)=>{item.value=[.75,1,.5][i];item.oninput()})
+    inputs.forEach((item,i)=>{item.value=[1,1,.8][i];item.oninput()})
     preset=true
     info.textContent='Applies to still images only. Review each key before rendering video. The GLB stays unchanged.'
   }

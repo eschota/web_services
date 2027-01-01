@@ -1,0 +1,151 @@
+.rs-outfit {
+  --outfit-ink: var(--accent, #ff9a49);
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: min(383px, calc(100% - 20px));
+  padding: 8px;
+  border: 1px solid #ffffff28;
+  border-radius: 13px;
+  background: #18191ff0;
+  box-shadow: 0 8px 32px #0006, 0 2px 8px #0004, inset 0 1px #ffffff08;
+  backdrop-filter: blur(16px);
+  color: #d5d7de;
+  user-select: none;
+  pointer-events: auto;
+  container-type: inline-size;
+}
+.rs-outfit[hidden] { display: none }
+.rs-outfit-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.rs-outfit-tabs, .rs-outfit-end { display: grid; gap: 3px; flex: none }
+.rs-outfit-tabs { grid-template-columns: repeat(2, 1fr) }
+.rs-outfit-divider { height: 50px; width: 1px; flex: none; background: #ffffff24 }
+.rs-outfit button {
+  width: 30px;
+  height: 30px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #bec0c9;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.rs-outfit button svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+.rs-outfit button:hover { background: #ffffff14; color: white }
+.rs-outfit button[aria-pressed=true] {
+  color: var(--outfit-ink);
+  border-color: #ef9b5347;
+  background: #ff9a491b;
+}
+.rs-outfit button[data-outfit-action=add] {
+  border: 1px dashed #ffffff45;
+  color: #f7f7fa;
+}
+.rs-outfit button[data-outfit-action=add]:hover { border-color: var(--outfit-ink); color: var(--outfit-ink) }
+.rs-outfit button[data-outfit-action=close]:hover,
+.rs-outfit button[data-outfit-action=detach]:hover { background: #ff806220; color: #ffbaa3 }
+.rs-outfit-items {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  min-width: 0;
+}
+.rs-outfit-swatch { position: relative; min-width: 0 }
+.rs-outfit .rs-outfit-image {
+  width: 100%;
+  height: 63px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid #ffffff29;
+  background: #373840;
+  overflow: hidden;
+  transition: border-color .12s, filter .12s;
+}
+.rs-outfit .rs-outfit-image img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: block;
+  object-fit: cover;
+  pointer-events: none;
+}
+.rs-outfit .rs-outfit-image:hover { border-color: #fff9; filter: brightness(1.12) }
+.rs-outfit .rs-outfit-image[aria-pressed=true] {
+  border: 2px solid var(--outfit-ink);
+  background: #473528;
+}
+.rs-outfit-swatch > button:is([data-outfit-action=remove], [data-outfit-action=raise]) {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  right: -3px;
+  top: -3px;
+  border-radius: 50%;
+  background: #14151af5;
+  color: #fff;
+  border: 1px solid #ffffff48;
+  box-shadow: 0 1px 3px #0008;
+}
+.rs-outfit-swatch > button[data-outfit-action=raise] { bottom: -2px; top: auto }
+.rs-outfit-swatch > button[data-outfit-action=remove]:hover { background: #9b433a; border-color: #ffb0a1 }
+.rs-outfit-swatch > button[data-outfit-action=raise]:hover { background: #7e4a20; border-color: var(--outfit-ink) }
+.rs-outfit-swatch > button:is([data-outfit-action=remove], [data-outfit-action=raise]) svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.25;
+}
+.rs-outfit-extras {
+  display: flex;
+  gap: 6px;
+  padding-top: 7px;
+  margin-top: 7px;
+  border-top: 1px solid #ffffff18;
+  flex-wrap: wrap;
+  max-height: 108px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.rs-outfit-extra {
+  display: flex;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+  border-radius: 5px;
+  background: #ffffff0c;
+}
+.rs-outfit-extra button { width: 23px; height: 23px; flex: none }
+.rs-outfit-extra button:first-child { width: auto; min-width: 0; flex: 1; padding: 0 5px; font-size: 11px }
+.rs-outfit-extra button svg { width: 13px; height: 13px }
+#viewport:has(.rs-outfit:not([hidden])) #shotData { bottom: auto; top: 14px }
+@container (max-width: 330px) {
+  .rs-outfit-line { gap: 4px }
+  .rs-outfit-items { gap: 4px }
+  .rs-outfit button { width: 25px; height: 25px }
+  .rs-outfit .rs-outfit-image { width: 100%; height: 53px }
+  .rs-outfit-divider { display: none }
+}
+@container (max-width: 245px) {
+  .rs-outfit-line { flex-wrap: wrap }
+  .rs-outfit-tabs, .rs-outfit-end { display: flex }
+  .rs-outfit-items { flex: 0 0 100%; order: 2 }
+  .rs-outfit .rs-outfit-image { height: 48px }
+}

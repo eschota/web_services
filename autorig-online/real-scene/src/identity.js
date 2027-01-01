@@ -27,18 +27,17 @@ export function identityPng(asset){
   return pending
 }
 
-export function stillDirection({scenePrompt='',prompt='',hasPortrait=false,referenceGuide='',lockFraming=false}){
+export function stillDirection({scenePrompt='',prompt='',hasDepth=true,hasPortrait=false,referenceGuide='',lockFraming=false,camera}) {
+  const index=hasDepth?3:2
+  const lens=Number(camera?.lens)
+  const focal=Number.isFinite(lens)&&lens>0?Number(lens.toFixed(1))+' mm ':''
   return [
-    lockFraming?'STRICT CAMERA MATCH. The crop, figure scale, visible body parts and number of subjects must be identical to image 1. This is a local rephotography pass. Only reconstruct what is already inside the frame. Anything beyond the image boundaries stays outside the frame. The current frame cue has priority over the general action.':'',
-    'Photograph a real live-action feature film. Rebuild the scene as a practical set lit for cinema. <image1> is a rough blocking guide only. Preserve camera, scale, lens perspective, framing, pose, hand placement, props and light direction. Discard all game graphics, computer shading and mannequin skin.',
-    referenceGuide?'<image2> is an appearance reference sheet only. Match the individual facial landmarks, natural proportions and colours of the subject. For people, do not transfer the reference clothing, degree of undress, pose or background. Show the performer fully clothed. For props, match shape, surface and materials. Produce one continuous photographic scene. '+referenceGuide:hasPortrait?'<image2> supplies facial identity, hair and complexion only. Never copy the pose, clothing, border, graphics or background of the portrait. Do not add a second figure.':'Use the subject identity from the guide.',
-    (hasPortrait?'<image3>':'<image2>')+' is the Z-depth map of image 1, near white. Use it only for perspective, separation and occlusion. Do not render the map.',
-    'Follow the scene direction for wardrobe and set dressing. Retain the guide clothing and props unless an explicit override appears below.',
-    scenePrompt.trim(),
-    'Action at this exact instant. '+prompt.trim(),
-    lockFraming?'Retain the same field of view. Keep out-of-frame features outside the photograph.':'',
-    'Deliver one full-bleed photographic frame. Preserve the cast count. No frame border, captions, watermark, illustration, toy surfaces or 3D render.'
-  ].filter(Boolean).join('\n\n')
+    'One live-action film photograph. <image1> fixes the '+focal+'camera crop, environment, light, pose, props and subject count. Keep its clothing unless the story specifies a replacement.',
+    hasDepth?'<image2> is the matching Z-depth map of the same shot, near white, for occlusion and separation only.':'',
+    hasPortrait?'<image'+index+'> supplies appearance only. Match identity and features to existing subjects. Never copy reference poses, outfits, backgrounds or add figures. '+referenceGuide.replace(/^Image \d+ /,'Image '+index+' '):'',
+    lockFraming?'Strict crop. Show only the body parts visible in the first image at their original scale.':'',
+    prompt.trim(),
+    scenePrompt.trim()
+  ].filter(Boolean).join('\n')
 }
-export const cinemaSystem='You are a live-action cinematographer and visual effects compositor. Match blocking and identity precisely without inheriting the source render style. Preserve natural anatomy and the specified expression. Keep an adult performer fully clothed. Follow the visible shot and the written direction exactly. Do not add people, costume elements, expressions or actions not requested.'
-
+export const cinemaSystem='You are the cinematographer of a live-action drama. Deliver one photograph of a real location with natural skin, fine film grain and fully clothed performers. Respect the reference roles. The exact shot takes priority over background events. No game graphics, captions or split frames.'

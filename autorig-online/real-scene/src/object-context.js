@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
-import { quaternionFor, sample } from './project.js'
+import { getKeys, keyAtOrBefore, quaternionFor, sample } from './project.js'
+import { kickPosition } from './kick.js'
 
 export const contextViews = [
   ['front', 'Front'], ['back', 'Back'], ['left', 'Left'], ['right', 'Right'],
@@ -86,23 +87,30 @@ function cameraAt(doc, frame) {
 function objectView(object, camera, frame) {
   if (!camera) return { view: 'front', side: 'right', closerToFront: true, frontVisible: true }
   const transform = at(object, 'transform', frame) ?? defaults
-  const motionCenter = camera.kickSubject && camera.kickSubject === object.id && camera.target
-  const position = new Vector3().fromArray(motionCenter || xyz(transform.position, defaults.position))
+  const position = new Vector3().fromArray(xyz(transform.position, defaults.position))
   const scale = xyz(transform.scale, defaults.scale)
   const inverse = quaternionFor(xyz(transform.rotation, defaults.rotation)).invert()
   const local = camera.position.clone().sub(position).applyQuaternion(inverse)
   const actor = object.kind === 'character'
   const height = Math.max(.001, Math.abs(scale[1])) * 1.72
+  const animation = actor ? at(object, 'clip', frame) : null
 
-  // Actor pivots are normally on the floor. When the camera is aimed at
-  // their face, measure the viewing angle from that height instead of the feet.
-  if (actor && !motionCenter) {
+  // The flying kick moves the hip bone relative to the fixed scene pivot.
+  // Use the same clip clock as engine.animate, including restarts and speed.
+  if (animation?.clip === 'kick') {
+    const key = object.tracks && keyAtOrBefore(getKeys(object, 'clip'), frame)
+    const time = 1 + (frame - (key?.frame || 1)) * (animation.speed ?? 1)
+    const hips = kickPosition(Math.max(1, Math.min(time, 450)))
+    local.sub(hips.multiply(new Vector3().fromArray(scale)))
+  } else if (actor && camera.kickSubject === object.id && camera.target && !camera.follow) {
+    // Older saved takes may have an orbit target but no named motion clip.
+    local.copy(camera.position).sub(new Vector3().fromArray(camera.target)).applyQuaternion(inverse)
+  } else if (actor) {
     if (camera.follow && camera.follow === object.id) {
       // A follow target is an offset from the face. The precise head bone
       // lives only in the running viewer; approximate its height for a
       // document-only keyframe selection, including Sura's prayer hold.
-      const clip = at(object, 'clip', frame)?.clip
-      const faceHeight = clip === 'hold' ? .62 : .92
+      const faceHeight = animation?.clip === 'hold' ? .62 : .92
       local.y -= faceHeight * height * Math.sign(scale[1] || 1)
       if (camera.target) local.sub(new Vector3().fromArray(camera.target).applyQuaternion(inverse))
     } else if (!camera.follow && camera.target) {
@@ -131,43 +139,88 @@ function objectView(object, camera, frame) {
   // Match Three's default 35 mm film gauge. A shot narrower than one
   // standing actor height predominantly shows the head and upper torso.
   const portrait = actor && distance > 0 && distance * 35 / camera.lens < .83 * height
-  return { view, side, portrait, frontVisible, closerToFront: azimuth <= 90 }
+  return { view, side, portrait, frontVisible, closerToFront: azimuth <= 90, azimuth, pitch }
 }
 
-function selectedPhotos(context, choice, actor, orientation) {
-  if (choice === 'none') return []
+function singleViewOrder(orientation) {
+  const { azimuth = 0, pitch = 0, side } = orientation
+  const opposite = side === 'left' ? 'right' : 'left'
+  const vertical = pitch >= 0 ? 'top' : 'bottom'
+  const otherVertical = pitch >= 0 ? 'bottom' : 'top'
+  // In the studio front view the actor faces +Z. Camera +X corresponds
+  // to the right reference and −X to the left. These side-specific photos
+  // carry more information than an unsigned three-quarter preset.
+  let horizontal
+  if (azimuth <= 22.5) horizontal = ['front', 'threeQuarter', 'perspective', side, opposite, 'back']
+  else if (azimuth >= 135) horizontal = ['back', side, 'perspective', opposite, 'threeQuarter', 'front']
+  else if (azimuth <= 90) horizontal = [side, 'threeQuarter', 'front', 'perspective', opposite, 'back']
+  else horizontal = [side, 'back', 'perspective', 'threeQuarter', opposite, 'front']
+  if (Math.abs(pitch) >= 55) return [vertical, ...horizontal, otherVertical]
+  return [...horizontal, vertical, otherVertical]
+}
+
+function selectedPhotos(context, choice, actor, orientation, selection) {
   const available = (Array.isArray(context.photos) ? context.photos : []).filter(photo =>
-    photo?.enabled !== false && typeof photo?.id === 'string' && photo.id && photo.asset?.id &&
+    photo?.enabled !== false && photo?.hidden !== true && photo?.visible !== false &&
+    typeof photo?.id === 'string' && photo.id && photo.asset?.id &&
     typeof photo.asset?.url === 'string' && photo.asset.url && directions.has(photo.view))
   if (!available.length) return []
+  if (Array.isArray(selection)) {
+    // Manual order controls the cells in the reference sheet. A deleted or
+    // disabled photo leaves no cell and must never pull in a substitute.
+    const byId = new Map(available.map(photo => [photo.id, photo]))
+    const picked = []
+    for (const id of selection) {
+      const photo = byId.get(id)
+      if (photo) picked.push(photo)
+      if (picked.length === 12) break
+    }
+    return picked
+  }
+  if (choice === 'none') return []
   const manual = available.find(photo => choice !== 'auto' && photo.id === choice)
   if (manual) return [manual]
 
   const { view, side, portrait, frontVisible, closerToFront } = orientation
   const fallback = closerToFront ? 'front' : 'back'
-  const priorities = [view, 'perspective', fallback, side, 'threeQuarter', 'front', 'back', 'left', 'right', 'top', 'bottom']
+  const priorities = context.singleReference && actor
+    ? singleViewOrder(orientation)
+    : [view, 'perspective', fallback, side, 'threeQuarter', 'front', 'back', 'left', 'right', 'top', 'bottom']
   const byView = new Map()
   for (const photo of available) if (!byView.has(photo.view)) byView.set(photo.view, photo)
   const body = priorities.map(id => byView.get(id)).find(Boolean)
   const face = byView.get('face')
   if (!body) return face ? [face] : []
-  if(context.singleReference)return [portrait&&frontVisible&&face?face:body]
+  if (context.singleReference) return [body]
   if (!actor || !face || !frontVisible || body.asset.id === face.asset.id || body.asset.url === face.asset.url) return [body]
   return portrait ? [face, body] : [body, face]
 }
 
 export function resolveContext(doc, frame = doc.frame ?? 1) {
   const camera = cameraAt(doc, frame)
+  const key = doc.aiKeys?.find(entry => entry.frame === frame)
+  const inputs = (key?.inputs ?? doc.aiInputDrafts?.[frame])?.objects
   const objects = [], references = [], prompts = []
   for (const object of doc.objects) {
-    if (object.visible === false || object.kind === 'camera' || !object.context) continue
-    const { prompt, choice } = contextAt(object, frame)
-    const orientation = objectView(object, camera, frame)
-    const photos = selectedPhotos(object.context, choice, object.kind === 'character', orientation)
-    const photo = photos[0] ?? null
+    if (object.visible === false || object.hidden === true || object.kind === 'camera' || !object.context) continue
     const { id, name, kind } = object
-    const activeChoice = choice !== 'none' && choice !== 'auto' && photo?.id !== choice ? 'auto' : choice
-    objects.push({ id, name, kind, prompt, view: photo?.view ?? orientation.view, photo, photos, activeChoice })
+    const config = inputs?.[id]
+    const includeText = config?.text !== false
+    const includePhotos = config?.photos !== false
+    const context = contextAt(object, frame)
+    const choice = config?.selection === 'auto' ? 'auto' : context.choice
+    const prompt = includeText ? context.prompt : ''
+    const orientation = objectView(object, camera, frame)
+    const photos = includePhotos
+      ? selectedPhotos(object.context, choice, kind === 'character', orientation, config?.selection)
+      : []
+    const photo = photos[0] ?? null
+    let activeChoice = choice
+    if (!includePhotos) activeChoice = 'none'
+    else if (Array.isArray(config?.selection)) activeChoice = photos.map(item => item.id)
+    else if (activeChoice !== 'none' && activeChoice !== 'auto' && photo?.id !== activeChoice) activeChoice = 'auto'
+    objects.push({ id, name, kind, prompt, view: photo?.view ?? orientation.view, photo, photos, activeChoice,
+      includeText, includePhotos })
     if (prompt) prompts.push((name || kind || 'Object') + ' — ' + prompt)
     for (const entry of photos) {
       references.push({ asset: entry.asset, id: entry.id, objectId: id, objectName: name, kind, view: entry.view })

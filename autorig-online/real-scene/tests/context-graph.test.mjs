@@ -54,7 +54,7 @@ function graphFor(frames,approvedForVideo){
   assert.ok(result.ok,result.message)
   return graph
 }
-test('one unapproved key produces only its RGB + identity + depth Qwen graph',()=>{
+test('one unapproved key produces only its RGB + depth + identity Qwen graph',()=>{
   const graph=graphFor([278],false)
   assert.equal(graph.nodes.filter(n=>n.service==='qwen_image').length,1)
   assert.equal(graph.nodes.filter(n=>n.service?.startsWith('video')).length,0)
@@ -78,7 +78,27 @@ test('key framing has priority without changing the neighbouring key or the scen
   doc.aiKeys=[{frame:1,lockFraming:true,guideStrengths:[1,1,1],prompt:'Portrait'},{frame:278,prompt:'Jump'}]
   assert.deepEqual(frameContext(doc,1).view.guideStrengths,[1,1,1])
   assert.equal(frameContext(doc,1).view.lockFraming,true)
-  assert.deepEqual(frameContext(doc,278).view.guideStrengths,[.75,1,.5])
+  assert.deepEqual(frameContext(doc,278).view.guideStrengths,[.75,1,.8])
   assert.equal(frameContext(doc,278).view.lockFraming,false)
 })
 
+test('disabled context does not leak scene, text, attachments or photos to adjacent frames',()=>{
+  const doc=makeScene(),obj=character('Sura',{id:'actor'})
+  doc.objects.push(obj)
+  doc.scenePrompt='Shared story'
+  obj.sockets=[{name:'Hand',attachments:[{name:'Secret prop'}]}]
+  obj.context={prompt:'Secret cast',photos:[{id:'ref',view:'face',asset:{id:'private',url:'/test/face'}}],choice:'ref'}
+  const settings={depth:false,blur:4,scene:false,objects:{[obj.id]:{text:false,photos:true,selection:['ref']}}}
+  doc.aiKeys=[{frame:44,prompt:'Turn',inputs:settings},{frame:45,prompt:'Stop'}]
+  const key=frameContext(doc,44)
+  assert.equal(key.view.depthEnabled,false)
+  assert.equal(key.view.blur,4)
+  assert.equal(key.text,'')
+  assert.equal(key.refs.length,1)
+  assert.equal(key.view.objects[0].attachments.length,0)
+  settings.objects[obj.id].photos=false
+  assert.equal(frameContext(doc,44).refs.length,0)
+  assert.equal(frameContext(doc,44).view.objects.length,0)
+  assert.match(frameContext(doc,45).text,/Shared story[\s\S]*Secret cast[\s\S]*Secret prop/)
+  assert.deepEqual(frameContext(doc,45).view.guideStrengths,[1,1,.8])
+})

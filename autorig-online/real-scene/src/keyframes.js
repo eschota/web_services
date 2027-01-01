@@ -1,3 +1,4 @@
+import {inputOptions,guideFrame,draftSize} from './frame-inputs.js'
 import {approvedTake,approved} from './approvals.js'
 import {frameReferences,frameContext} from './frame-context.js'
 import {sendShotsToNodes} from './sendToNodes.js'
@@ -16,16 +17,18 @@ async function renderStills(stage,doc,frames,photo,onProgress){
   const stills=[]
   try{
     stage.setPass('beauty')
-    await stage.begin(1792,1008)
+    await stage.begin(draftSize.guideWidth,draftSize.guideHeight)
     for(const f of frames){
       doc.frame=f
       stage.setPass('beauty')
       stage.evaluate()
       stage.draw()
-      const blob=await new Promise(done=>stage.renderer.domElement.toBlob(done,'image/png'))
+      const options=inputOptions(doc,f)
+      const color=guideFrame(stage.renderer.domElement,photo?options.blur:0)
+      const blob=await new Promise(done=>color.toBlob(done,'image/png'))
       if(!blob)throw Error('Unable to render frame '+f)
       let depth
-      if(photo){
+      if(photo&&options.depth){
         stage.setPass('depth')
         stage.draw()
         depth=await new Promise(done=>stage.renderer.domElement.toBlob(done,'image/png'))
@@ -57,7 +60,7 @@ export function showKeyframes(stage,doc,toggle){
   const dialog=modal('Keyframes to Nodes',
     '<form id="transfer-form"><label>Keyframes · 1 to 12<input name="frames" required value="'+frames.join(', ')+'"></label>'+
     '<label '+(approvedTake(doc)?'':'hidden')+'>Shot directions · one line per interval<textarea name="prompt" rows="7" maxlength="6000">'+esc(prompt)+'</textarea></label>'+
-    '<label class="photo-toggle"><input type="checkbox" checked name="photo">Photoreal keyframes with Qwen Image</label>'+
+    '<label class="photo-toggle"><input type="checkbox" checked name="photo">Qwen Image · ¼ preview</label>'+
     '<div id="graph-message" class="hint">'+(approvedTake(doc)?'MiniMax H3 uses approved first and last frames.':'Still images only. Approve all key images before video.')+' Inputs expire in 6 hours.</div>'+
     '<div class="dialog-actions"><button type="button" data-do="close">Cancel</button><button class="primary" type="submit">Open graph in Nodes</button></div></form>')
   const form=$('#transfer-form')

@@ -1,3 +1,7 @@
+import {createViewportShot} from './viewport-shot.js'
+import {createViewportLens} from './viewport-lens.js'
+import {createViewportCompare} from './viewport-compare.js'
+import {lensEdit,lensKey} from './lens-edit.js'
 import {approvedTake} from './approvals.js'
 import {mountObjectPhotos} from './object-photos.js'
 import {contextAt,setContextKey,removeContextKey} from './object-context.js'
@@ -41,7 +45,7 @@ const current=()=>obj(state.selected)
 const canvas=$('#screen')
 const region=$('#viewport')
 const dialog=$('#modal')
-let engine, timeline, ai, objectPhotos
+let engine, timeline, ai, objectPhotos, lensHUD, compare, shotHUD, lensEditing=false
 const track=id=>listTracks(doc).find(t=>t.id===id)
 const selection=()=>state.selected+'|'+state.prop
 const passes={beauty:'Beauty',clay:'Clay',depth:'Depth',normals:'Normals',ids:'Object ID',pose:'Pose'}
@@ -83,6 +87,10 @@ function showTimeline(){
   timeline.update({start:1,end:doc.end,frame:doc.frame,fps:doc.fps,loop:doc.loop,autoKey:state.autoKey,
     playing:state.playing,selectedTrack:selection(),tracks:listTracks(doc)})
   ai?.update()
+  lensHUD?.update()
+  compare?.update()
+  shotHUD?.update()
+  garmentHover?.update()
 }
 function thumb(){
   const image=document.createElement('canvas')
@@ -101,7 +109,9 @@ function currentTime(){
 function refreshFields(){
   $('#shotData').textContent=currentTime()
   const cam=active()
-  $('#lensReadout').textContent=Number(engine.camera.getFocalLength().toFixed(1))+' mm'
+  lensHUD?.update()
+  compare?.update()
+  shotHUD?.update()
   const focus=$('#focusValue')
   if(focus)focus.textContent=engine.camera.userData.focusDistance.toFixed(2)
   const o=current()
@@ -113,6 +123,7 @@ function refreshFields(){
     if(!['lens','target','position','transform','clip','bone','intensity'].includes(p))continue
     if(p==='bone'&&!rest.length)continue
     let x=sample(o,p==='bone'?'bone/'+state.bone:p,doc.frame)
+    if(o===cam&&p==='lens')x=engine.camera.getFocalLength()
     if(o===cam&&p==='position')x=engine.camera.position.toArray()
     if(o===cam&&p==='target')x=cameraTarget(cam)
     for(const part of rest)x=x?.[part]
@@ -206,12 +217,16 @@ function toolbar(){
     bt('cameraFromView','circle-plus','Create camera from current view')+'<i class="sep"></i>'+
     '<div class="grouping">'+[['select','mouse-pointer-2','Select (Q)'],['translate','move-3d','Move (W)'],['rotate','rotate-3d','Rotate (E)'],['scale','scale-3d','Scale (R)']].map(([name,glyph,label])=>bt('tool:'+name,glyph,label,'',state.tool===name?'active':'')).join('')+'</div>'+
     '<i class="sep secondary"></i>'+bt('frame','focus','Frame selection (F)','','secondary')+
-    '<div class="spacer"></div>'+bt('passes','layers','Render pass',passes[engine.pass],engine.pass==='beauty'?'':'active')+bt('grid','grid-3x3','Floor grid','',doc.grid?'active':'')+bt('guides','scan','Composition guides','',doc.guides?'active':'')+
+    (garmentHover?.button()||'')+'<div class="spacer"></div>'+(compare?.button()||'')+bt('passes','layers','Render pass',passes[engine.pass],engine.pass==='beauty'?'':'active')+bt('grid','grid-3x3','Floor grid','',doc.grid?'active':'')+bt('guides','scan','Composition guides','',doc.guides?'active':'')+
     bt('snapshot','image-down','Save current frame as PNG','','secondary')+bt('fullscreen','maximize-2','Expand viewport (Esc to exit)')+bt('rightPanel','panel-right','Inspector','','mobile')
   $('#viewportLabel').innerHTML=icon('camera')+'<span>'+esc(active().name)+'</span><span class="rule"></span><span id="lensReadout"></span>'
   $('#guides').classList.toggle('show',!!doc.guides)
   engine.grid.visible=!!doc.grid
   renderIcons()
+  lensHUD?.update()
+  compare?.update()
+  shotHUD?.update()
+  garmentHover?.update()
 }
 function refresh(){
   top()
@@ -250,6 +265,10 @@ function selectObject(id,prop,hit){
   }
   debug()
   refresh()
+  if(hit&&engine.findRuntime(id)?.sura){
+    const r=engine.findRuntime(id)
+    garmentHover?.show(id,suraSlot(hit.mesh,hit.point,r.source))
+  }
 }
 function playPause(play=!state.playing){
   state.playing=play
@@ -331,6 +350,43 @@ function orbit(view){
     showTimeline()
   }
   refreshFields()
+}
+function changeLens(value,{start=true,finish=true}={}){
+  if(state.loading||state.exporting||!Number.isFinite(Number(value)))return
+  if(state.playing)playPause(false)
+  const camera=active(), frame=doc.frame
+  const keys=getKeys(camera,'lens')
+  const prompted=!!doc.aiKeys?.some(k=>k.frame===frame&&k.prompt?.trim())
+  const persistent=!keys.length||state.autoKey||prompted||keys.some(k=>k.frame===frame)
+  if((start||!lensEditing)&&persistent)checkpoint()
+  lensEditing=!finish
+  const result=lensEdit(camera,frame,value,{autoKey:state.autoKey,prompted})
+  engine.camera.userData.lens=result.mm
+  engine.camera.setFocalLength(result.mm)
+  engine.invalidate()
+  if(current()===camera)state.prop='lens'
+  if(persistent)mark()
+  if(finish&&result.mode==='preview')notify('Preview · click the diamond to key '+Number(result.mm.toFixed(1))+' mm at frame '+frame,2600)
+  showTimeline()
+  refreshFields()
+  if(current()===camera)for(const el of document.querySelectorAll('#inspector [data-do^="lens:"]')){
+    el.classList.toggle('active',Math.abs(Number(el.dataset.do.split(':')[1])-result.mm)<.01)
+  }
+}
+function toggleLensKey(){
+  if(state.loading||state.exporting)return
+  if(state.playing)playPause(false)
+  const camera=active()
+  checkpoint()
+  const action=lensKey(camera,doc.frame,engine.camera.getFocalLength())
+  const mm=sample(camera,'lens',doc.frame)
+  engine.camera.userData.lens=mm
+  engine.camera.setFocalLength(mm)
+  engine.invalidate()
+  if(current()===camera)state.prop='lens'
+  showTimeline()
+  refreshFields()
+  notify(action==='added'?'Focal length keyed · '+doc.frame:'Focal length key removed · '+doc.frame,1600)
 }
 function addKey(id,f){
   const t=track(id)
@@ -554,9 +610,9 @@ function nativeStack(o,slot){
 }
 let garmentHover
 function hideWardrobe(){garmentHover?.clear()}
-function styleChange(key,value,append=false,raise=false){
-  const o=current()
-  if(!o)return
+function styleChange(key,value,append=false,raise=false,actorId=state.selected){
+  const o=obj(actorId)
+  if(!o||state.loading||state.exporting||!engine.findRuntime(o.id)?.sura||!wardrobeSlots.includes(key))return
   const r=engine.findRuntime(o.id)
   checkpoint()
   const layerKey=layersKey(key)
@@ -576,10 +632,30 @@ function styleChange(key,value,append=false,raise=false){
   debug()
   engine.evaluate({keepView:true})
   if(o===current())showInspector()
+  garmentHover?.update()
+  compare?.update()
+  shotHUD?.update()
 }
 function wardrobeHover(){
   garmentHover=installGarmentHover(canvas,{
     stage:engine,state,object:obj,checkpoint,
+    styleChange:(id,slot,item,append,raise)=>styleChange(slot,item,append,raise,id),
+    async openSocket(id,slot,files){
+      const r=engine.findRuntime(id)
+      if(!r?.sockets)return
+      if(slot)r.sockets.selectSocket(slot)
+      selectObject(id)
+      $('#right').classList.add('open')
+      const panel=$('#socket-panel')
+      panel?.scrollIntoView({block:'nearest'})
+      if(files?.length){
+        const records=await uploadFiles(files)
+        if(engine.findRuntime(id)!==r)return
+        await r.sockets.attach(slot||r.sockets.selectedSocket,records)
+        engine.evaluate({keepView:true})
+        garmentHover?.update()
+      }
+    },
     refresh(o){
       if(o===current()&&state.tab==='object')showInspector()
     }
@@ -626,6 +702,10 @@ function changeInput(field,commitChange){
     value=Math.min(field.max?+field.max:1e5,Math.max(field.min?+field.min:-1e5,+value))
   }
   if(field.type==='checkbox')value=field.checked
+  if(prop==='lens'){
+    changeLens(value,{start:!lensEditing,finish:commitChange})
+    return
+  }
   if(prop==='bone'&&!sub){
     state.bone=value
     if(value){
@@ -741,6 +821,7 @@ async function action(command,button,event){
         checkpoint()
         doc.scenePrompt=scenePrompt
         doc.guideStrengths=guideStrengths
+        doc.inputVersion=2
         if(preset){
           if(!doc.aiKeys.length)doc.aiKeys=kickKeys().filter(k=>k.frame===doc.frame)
           setStuntDirections(doc)
@@ -825,7 +906,7 @@ async function action(command,button,event){
     }
     case 'help':return modal('Keyboard shortcuts','<div class="hotkeys">'+[
       ['Space','Play / pause'],['←  →','Previous / next frame'],['Home · End','First / last frame'],['Q W E R','Select / Move / Rotate / Scale'],
-      ['Wheel','Cycle a highlighted item'],['Alt + wheel','Zoom through an item'],['F','Frame selection'],['K','Add key'],['Ctrl + drag','Duplicate keys'],['Shift + drag','Select multiple keys'],['Ctrl + S','Save scene'],
+      ['Wheel','Zoom'],['B','Toggle 3D / AI comparison'],['F','Frame selection'],['K','Add key'],['Ctrl + drag','Duplicate keys'],['Shift + drag','Select multiple keys'],['Ctrl + S','Save scene'],
       ['Ctrl + Z / Y','Undo / redo'],['Esc','Exit expanded view']].map(([k,v])=>'<div class="field"><span>'+v+'</span><kbd>'+k+'</kbd></div>').join('')+'</div>')
     case 'leftPanel':case 'rightPanel':{
       const which=type==='leftPanel'?'#left':'#right'
@@ -933,7 +1014,7 @@ async function action(command,button,event){
       entry.transform.position=type==='floor'?[0,-.03,0]:[.6,.5,0]
       return insert(entry)
     }
-    case 'key':return addKey(o.id+'|'+id,doc.frame)
+    case 'key':return id==='lens'?toggleLensKey():addKey(o.id+'|'+id,doc.frame)
     case 'keyCamera':{
       checkpoint()
       for(const prop of ['position','target','lens'])putKey(o,prop,doc.frame,valueFor(o,prop))
@@ -941,7 +1022,16 @@ async function action(command,button,event){
       refreshFields()
       return
     }
-    case 'lens':checkpoint();commit(o.id,'lens',+id);return
+    case 'lens':return changeLens(+id)
+    case 'outfitSlot':return garmentHover?.show(o.id,id)
+    case 'clearLens':{
+      const camera=active()
+      checkpoint()
+      camera.lens=engine.camera.getFocalLength()
+      camera.tracks.lens=[]
+      showInspector();showTimeline();refreshFields()
+      return
+    }
     case 'resetBone':checkpoint();commit(o.id,'bone/'+state.bone,v3());return
     case 'style':return styleChange(id,value,event?.shiftKey||state.stack)
     case 'raise':return styleChange(id,value,true,true)
@@ -1009,6 +1099,8 @@ function events(){
 export async function boot(){
   engine=createStage(canvas,{select:selectObject,orbit,commit,startEdit:checkpoint})
   timeline=initTimeline()
+  compare=createViewportCompare({viewport:region,getDoc:()=>doc,stage:engine,state})
+  lensHUD=createViewportLens({getDoc:()=>doc,stage:engine,state,changeLens,toggleKey:toggleLensKey,seek:f=>{if(state.playing)playPause(false);seek(f)}})
   ai=createVideoStudio({
     timeline:$('#timeline'),stage:engine,getDoc:()=>doc,state,seek:f=>{if(state.playing)playPause(false);seek(f)},
     checkpoint,clearHover:hideWardrobe,preview:thumb,
@@ -1021,6 +1113,8 @@ export async function boot(){
     },
     updateEditor(){debug();refreshFields()}
   })
+  shotHUD=createViewportShot({viewport:region,getDoc:()=>doc,state,seek,updateShot:ai.updateShot,openKeySettings:ai.openKeySettings})
+  ai.onReceipt(()=>{compare.update();shotHUD.update()})
   events()
   top()
   outliner()
