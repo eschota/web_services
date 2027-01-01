@@ -14,7 +14,7 @@ For the owner's Sura v2 package, import the prepared GLB and select **Cathedral 
 
 ## From blocking to rendered takes
 
-For **Flying kick**, select the imported Sura v2 actor and click the shot button in Motion. The run, forward jump, strike and recovery use four source recordings from TopDown3DController. The action slows to 0.003× through frames 186–315 while the camera makes a complete orbit. The project frame rate remains 30 fps. With a cathedral in the scene, the run follows the centre of the nave carpet.
+For **Flying kick**, select the imported Sura v2 actor and click the shot button in Motion. The run, forward jump, strike and recovery use four source recordings from TopDown3DController. The actor is held at the peak pose on frames 177–324 inclusive. The camera travels along a 360° arc with a fixed 4.07 m radius and a 32.8 mm lens. It eases through both endpoints. The same animation clock freezes skinned motion, secondary hair and cloth motion, and time-based lighting. Moving a camera key restores manual control over the affected intervals. The project frame rate remains 30 fps. With a cathedral in the scene, the run follows the centre of the nave carpet.
 
 ## Still image review
 
@@ -61,3 +61,9 @@ With no metadata, names such as Hair_A and Hair_B are suggestions. Accept a sugg
 Install dependencies with `npm ci`, run `node --test tests/*.test.mjs`, and build with `npm run build`. Serve the web bundle and scoped API using server.mjs behind the /scene reverse proxy. The service listens on loopback. FFmpeg is required for server recording and media references.
 
 The owner art is maintained separately. The private workspace uses the SuraProject v2 source archives and RealVolumetric sample. Run tools/sura_prepare.py, tools/autorig_sources.py and tools/cathedral_export.py and node tools/kick-motion.mjs with the local source libraries installed. Keep the authored previews, camera probe and demo media from the deployment asset bundle. Run tools/audit_assets.py to compare all 30 original texture payloads and the attributes of 25 imported primitives byte for byte, verify the skeleton and update reuse-manifest.json. The Git mirror contains source, tests and provenance. It excludes owner model binaries, renders, recorded clips, browser data and uploaded scenes.
+
+## Locked orbit review
+
+The shot uses a single moving camera, the original animated Sura geometry, an opaque film wardrobe and a fixed, candlelit reconstruction of the cathedral. The wardrobe and set are separate render assets, and the actor’s source GLB is unchanged. The full 450 frames are rendered with Blender Cycles. The saved MiniMax version is available for comparison in the preview header. Switching between A and B keeps the current frame, playback state and matching audio. It does not submit a render. The comparison is only available while the current sequence still matches its saved master.
+
+The orbit tools in `tools/` export the skinned mesh samples, create PC2 geometry caches and prepare an isolated Blender scene. The original input assets and local private scene data are required for a rebuild. The hold verification checks each vertex at every frame of the orbit and compares the two renderings at the same camera location. The action clip and automatic camera are also tested independently of Blender with `node --test tests/*.test.mjs`.

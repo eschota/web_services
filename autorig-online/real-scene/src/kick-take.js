@@ -1,3 +1,4 @@
+import {lockKickCamera} from './lock-camera.js'
 import {setStuntDirections} from './stunt-cues.js'
 import {kickPosition} from './kick.js'
 import {newCamera,clipSettings,trackKey} from './project.js'
@@ -44,6 +45,7 @@ export function kickTake(doc,actor){
     camera.tracks.target.push(trackKey(f,target,'linear'))
     camera.tracks.lens.push(trackKey(f,lens,'linear'))
   }
+  lockKickCamera(camera,actor)
   for(const key of ['target','position','lens'])camera[key]=structuredClone(camera.tracks[key][0].value)
   doc.frame=1
   doc.end=450

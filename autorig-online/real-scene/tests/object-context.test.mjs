@@ -116,7 +116,9 @@ test('Sura prayer favors the portrait on a telephoto closeup and skips the portr
 test('orbiting kick uses the animated subject center, not the original start position', () => {
   const { doc, subject } = fixture(character())
   const camera = kickTake(doc, subject)
-  assert.deepEqual(views(doc, 184), ['right', 'face'])
+  // The camera passes the side-reference threshold between 185 and 186.
+  assert.deepEqual(views(doc, 184), ['threeQuarter', 'face'])
+  assert.deepEqual(views(doc, 186), ['right', 'face'])
   assert.deepEqual(views(doc, 225), ['back'])
   assert.deepEqual(views(doc, 260), ['left', 'face'])
   assert.deepEqual(views(doc, 299), ['front', 'face'])

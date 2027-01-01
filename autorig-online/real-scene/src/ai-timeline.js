@@ -12,6 +12,20 @@ const complete = item => !!item?.url && !failed(item) && !working(item)
 const interval = clip => clip.start + '–' + clip.end
 const masterSelection = 'master'
 const assetUrl = /^\/scene\/api\/assets\/[0-9a-f]{64}$/
+const clipModeLabel = mode => ({
+  'locked-orbit': 'Locked orbit', minimax: 'MiniMax H3', ltx: 'LTX', control: 'LTX Control'
+})[mode] || 'Video'
+
+function alternateCut(primary) {
+  const previous = primary?.previous
+  if (!previous || typeof previous.url !== 'string' || !assetUrl.test(previous.url) ||
+      previous.url === primary.url || previous.error || (previous.state && previous.state !== 'completed')) return null
+  return ['start', 'end', 'fps', 'sourceFps'].every(field => previous[field] === primary[field]) ? previous : null
+}
+
+function cutName(cut, fallback) {
+  return typeof cut?.name === 'string' && cut.name.trim() ? cut.name.trim() : fallback
+}
 
 function validatedMaster(doc, keys, clips) {
   const master = doc.aiMaster
@@ -133,6 +147,10 @@ export function createAITimeline({
   const top = element(monitor, 'div', 'rat-monitor-head')
   const kind = element(top, 'span', 'rat-monitor-kind', 'Preview')
   const status = element(top, 'span', 'rat-status')
+  const compareCut = button(top, 'rat-cut', null, 'Compare cuts')
+  const cutLetter = element(compareCut, 'span', 'rat-cut-letter')
+  const cutTitle = element(compareCut, 'span', 'rat-cut-title')
+  compareCut.hidden = true
   const playAll = button(top, 'rat-play-all', ListVideo, 'Play generated clips from the beginning')
   const expand = button(top, 'rat-expand', Maximize2, 'Full-screen preview')
   const viewport = element(monitor, 'div', 'rat-media')
@@ -173,6 +191,7 @@ export function createAITimeline({
   let signature = '', lastModePair = ''
   const preferred = new Map()
   let keys = [], clips = [], markers = [], bars = [], master = null
+  let primary = null, alternate = null, preferPrevious = false, cutPair = '', unavailableCut = ''
   let selectedVideo = null, selectedKey = null, sourceId = null
   let syncEnabled = true, emitting = false, currentVideo = null
   let previewStamp = '', previewToken = 0, notice = ''
@@ -243,7 +262,9 @@ export function createAITimeline({
   }
 
   function preloadNext() {
-    const next = syncEnabled && currentVideo && currentVideo !== master && nextClip(currentVideo)
+    const next = currentVideo === master
+      ? (preferPrevious ? primary : alternate)
+      : syncEnabled && currentVideo && nextClip(currentVideo)
     if (!next) return clearStandby()
     if (bufferedUrl === next.url) return
     bufferedUrl = next.url
@@ -282,10 +303,29 @@ export function createAITimeline({
     retime()
     video.play().catch(error => {
       if (playing !== intent) return
-      if (playSourceClips()) return
+      if (restorePrimary() || playSourceClips()) return
       stopVideo()
       handleError(error)
     })
+  }
+
+  function restorePrimary() {
+    if (!alternate || currentVideo !== alternate) return false
+    const resume = !!playing
+    const at = frame()
+    unavailableCut = alternate.url
+    stopVideo()
+    preferPrevious = false
+    master = primary
+    selectClip(master, at)
+    alignPlayer()
+    if (resume) startPlaying()
+    return true
+  }
+
+  function wrongDuration() {
+    return currentVideo && currentVideo === master && Number.isFinite(video.duration) &&
+      Math.abs(video.duration * master.fps - (master.end - master.start + 1)) > .5
   }
 
   function playSourceClips() {
@@ -365,9 +405,10 @@ export function createAITimeline({
     for (const clip of clips) {
       const state = progress(clip)
       const prompt = clip.prompt || byFrame(clip.start)?.prompt
+      const cut = clipModeLabel(clip.mode)
       const action = button(videoLane, 'rat-clip', failed(clip) ? CircleAlert : complete(clip) ? Play : LoaderCircle,
-        [interval(clip), state, prompt, clip.error].filter(Boolean).join(' · '),
-        (clip.mode === 'minimax' ? 'MiniMax H3' : clip.mode ? 'LTX' : 'Video') + '  ·  ' + interval(clip))
+        [cut, interval(clip), state, prompt, clip.error].filter(Boolean).join(' · '),
+        cut + '  ·  ' + interval(clip))
       action.dataset.clip = interval(clip)
       action.dataset.status = state
       bars.push({bar: action, item: clip})
@@ -516,7 +557,7 @@ export function createAITimeline({
         standby = old
         video.className = 'rat-video'
         standby.className = 'rat-video-buffer'
-        bufferedUrl = ''
+        bufferedUrl = currentVideo?.url || ''
       } else if (video.hasAttribute('src')) {
         video.removeAttribute('src')
         video.load()
@@ -539,7 +580,7 @@ export function createAITimeline({
       scrub.value = 0
       syncLabel(time, String(f))
     }
-    const name = movie && item === master ? 'Master ' + interval(item)
+    const name = movie && item === master ? (alternate ? interval(item) : cutName(item, 'Master') + ' ' + interval(item))
       : movie ? 'Clip ' + interval(item) : item ? (item.url?'Key ':item.previousUrl?'Last image ':'3D guide ') + item.frame : 'Viewport'
     syncLabel(kind, name)
     const farm=item?.farm
@@ -559,6 +600,29 @@ export function createAITimeline({
     alignPlayer()
   }
 
+  function updateCuts(doc) {
+    primary = validatedMaster(doc, keys, clips)
+    alternate = alternateCut(primary)
+    if (alternate?.url === unavailableCut) alternate = null
+    const pair = alternate ? primary.url + '|' + alternate.url : ''
+    if (pair !== cutPair) {
+      preferPrevious = false
+      cutPair = pair
+      clearStandby()
+    }
+    master = preferPrevious ? alternate : primary
+    compareCut.hidden = !alternate
+    if (!alternate) return
+    const primaryName = cutName(primary, primary.kind === 'locked-orbit' ? 'Locked orbit' : 'Current')
+    const priorName = cutName(alternate, 'Previous')
+    const shown = preferPrevious ? priorName : primaryName
+    const destination = preferPrevious ? primaryName : priorName
+    syncLabel(cutLetter, preferPrevious ? 'B' : 'A')
+    syncLabel(cutTitle, shown)
+    compareCut.setAttribute('aria-pressed', String(preferPrevious))
+    label(compareCut, shown + ' · Switch to ' + destination + ' at this frame')
+  }
+
   function update() {
     if (disposed) return
     const doc = getDoc()
@@ -567,6 +631,9 @@ export function createAITimeline({
     if (doc.id !== sceneId) {
       stopVideo()
       clearStandby()
+      cutPair = ''
+      unavailableCut = ''
+      preferPrevious = false
       sourceId = selectedKey = selectedVideo = null
       draft = null
       clearTimeout(inputTimer)
@@ -587,7 +654,7 @@ export function createAITimeline({
     clips = [...(doc.aiVideos || [])].filter(c => c.end > c.start && c.start <= doc.end &&
       c.state !== 'idle' && keys.some((k, i) => k.frame === c.start && keys[i + 1]?.frame === c.end)
     ).sort((a, b) => a.start - b.start)
-    master = validatedMaster(doc, keys, clips)
+    updateCuts(doc)
     if (!master && selectedVideo === masterSelection) {
       stopVideo()
       selectedVideo = null
@@ -767,9 +834,7 @@ export function createAITimeline({
     })
   }
   onPlayer('loadedmetadata', () => {
-    if (currentVideo === master && Math.abs(video.duration * master.fps - (master.end - master.start + 1)) > .5) {
-      if (playSourceClips()) return
-    }
+    if (wrongDuration() && (restorePrimary() || playSourceClips())) return
     retime()
     if (pendingScrub != null) seekPreview(pendingScrub)
     else alignPlayer()
@@ -802,6 +867,30 @@ export function createAITimeline({
     if (syncEnabled) selectClip(currentVideo, end)
     scrub.value = 1
     syncLabel(time, String(end))
+  })
+  on(compareCut, 'click', () => {
+    update()
+    if (!alternate) return
+    const resume = !!playing
+    const fromMaster = currentVideo === master
+    const instant = fromMaster && Number.isFinite(video.duration) && pendingScrub == null
+      ? master.start + Math.floor(video.currentTime * master.fps + 1e-6)
+      : frame()
+    const at = clamp(instant, master.start, master.end)
+    stopVideo()
+    preferPrevious = !preferPrevious
+    master = preferPrevious ? alternate : primary
+    selectClip(master, syncEnabled ? at : frame())
+    // The buffered film may already have emitted loadedmetadata while hidden.
+    if (wrongDuration() && restorePrimary()) {
+      if (resume) startPlaying()
+      return
+    }
+    const ratio = (at - master.start) / (master.end - master.start)
+    seekPreview(ratio)
+    scrub.value = ratio
+    syncLabel(time, String(at))
+    if (resume) startPlaying()
   })
   on(playAll, 'click', () => {
     update()
@@ -872,7 +961,7 @@ export function createAITimeline({
         return
       }
       if (!media.hasAttribute('src')) return
-      if (media === video && playSourceClips()) return
+      if (media === video && (restorePrimary() || playSourceClips())) return
       if (media === video) stopVideo()
       notice = 'Preview unavailable'
       showError(notice)

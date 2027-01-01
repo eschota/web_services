@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import { getKeys, keyAtOrBefore, quaternionFor, sample } from './project.js'
-import { kickPosition } from './kick.js'
+import { kickClock, kickPosition } from './kick.js'
 
 export const contextViews = [
   ['front', 'Front'], ['back', 'Back'], ['left', 'Left'], ['right', 'Right'],
@@ -86,21 +86,21 @@ function cameraAt(doc, frame) {
 
 function objectView(object, camera, frame) {
   if (!camera) return { view: 'front', side: 'right', closerToFront: true, frontVisible: true }
-  const transform = at(object, 'transform', frame) ?? defaults
+  const actor = object.kind === 'character'
+  const animation = actor ? at(object, 'clip', frame) : null
+  const key = animation?.clip === 'kick' && object.tracks && keyAtOrBefore(getKeys(object, 'clip'), frame)
+  const clock = animation?.clip === 'kick' ? kickClock(frame, key?.frame ?? 1, animation.speed ?? 1) : null
+  const transform = at(object, 'transform', clock?.tracks ?? frame) ?? defaults
   const position = new Vector3().fromArray(xyz(transform.position, defaults.position))
   const scale = xyz(transform.scale, defaults.scale)
   const inverse = quaternionFor(xyz(transform.rotation, defaults.rotation)).invert()
   const local = camera.position.clone().sub(position).applyQuaternion(inverse)
-  const actor = object.kind === 'character'
   const height = Math.max(.001, Math.abs(scale[1])) * 1.72
-  const animation = actor ? at(object, 'clip', frame) : null
 
   // The flying kick moves the hip bone relative to the fixed scene pivot.
   // Use the same clip clock as engine.animate, including restarts and speed.
-  if (animation?.clip === 'kick') {
-    const key = object.tracks && keyAtOrBefore(getKeys(object, 'clip'), frame)
-    const time = 1 + (frame - (key?.frame || 1)) * (animation.speed ?? 1)
-    const hips = kickPosition(Math.max(1, Math.min(time, 450)))
+  if (clock) {
+    const hips = kickPosition(Math.max(1, Math.min(clock.local, 450)))
     local.sub(hips.multiply(new Vector3().fromArray(scale)))
   } else if (actor && camera.kickSubject === object.id && camera.target && !camera.follow) {
     // Older saved takes may have an orbit target but no named motion clip.

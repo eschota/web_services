@@ -1,3 +1,4 @@
+import {sampleArc} from './orbit-path.js'
 import { MathUtils, Quaternion, Euler } from 'three'
 import { DEFAULT_LIGHTING } from './lighting.js'
 
@@ -84,6 +85,10 @@ export function sample(obj,prop,frame) {
   if(!a) return keys.length && prop!=='clip'?keys[0].value:baseValue(obj,prop)
   const b=keys.find(k=>k.frame>frame)
   if(!b || a.interpolation==='step' || prop==='clip' || a.frame===frame) return a.value
+  if(prop==='position'&&a.orbitArc){
+    const pos=sampleArc(a,b,frame)
+    if(pos)return pos
+  }
   const u=(frame-a.frame)/(b.frame-a.frame)
   const t=a.interpolation==='linear'?u:u*u*(3-2*u)
   return interpolate(a.value,b.value,t)

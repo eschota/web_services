@@ -1,4 +1,4 @@
-import {createKick} from './kick.js'
+import {createKick, kickClock} from './kick.js'
 import {createHoverOutline} from './hover-outline.js'
 import {createVariants} from './variants.js'
 import * as T from 'three'
@@ -63,7 +63,9 @@ export function createStage(canvas,callbacks){
     if(!project) return
     if(poseOnly()){passes.render(camera,'pose');return}
     if(pass==='beauty'){
-      lighting.render(camera,(project.frame-1)/project.fps)
+      const subject = item(project.activeCamera)?.kickSubject
+      const clock = subject && actors.get(subject)?.kickClock
+      lighting.render(camera,((clock?.effects ?? project.frame)-1)/project.fps)
       if(!rendering)hover.draw()
     }
     else passes.render(camera,pass)
@@ -203,25 +205,34 @@ export function createStage(canvas,callbacks){
     const head=r.actor?.bones.find(b=>/head$/i.test(b.name))
     return head?.getWorldPosition(new T.Vector3())||new T.Box3().setFromObject(r.root).getCenter(new T.Vector3())
   }
+  function actionClock(obj,frame){
+    const settings=sample(obj,'clip',frame)
+    if(settings.clip!=='kick')return null
+    const key=keyAtOrBefore(getKeys(obj,'clip'),frame)
+    return kickClock(frame,key?.frame??1,settings.speed??1)
+  }
   function animate(obj,r,frame,dt){
     const settings=sample(obj,'clip',frame)
     const key=keyAtOrBefore(getKeys(obj,'clip'),frame)
     const localFrame=frame-(key?.frame||1)+1
     const time=(localFrame-1)/project.fps
     const procedural=r.sura && ['prayer','hold'].includes(settings.clip)
-    if(settings.clip==='kick'&&r.kick)r.kick.evaluate(1+(localFrame-1)*settings.speed)
+    const clock=r.kickClock
+    if(clock)r.kick.evaluate(clock.local)
     else r.actor.evaluate(procedural?null:settings.clip,time,settings)
     if(procedural) {
       const duration=getKeys(obj,'clip').find(k=>k.frame>frame)?.frame-(key?.frame||1)
       const kf=settings.clip==='hold'?149+localFrame:(duration>0?(localFrame-1)*149/duration+1:localFrame)
       poseSura(r.source,1+(kf-1)*settings.speed)
     }
-    r.actor.updateDynamics(dt,(frame-1)/project.fps)
+    // A zero time step clears spring history for direct seeks into the hold.
+    // The exact same shader clock also freezes wind in the hair and fabric.
+    r.actor.updateDynamics(clock?.frozen?0:dt,((clock?.effects??frame)-1)/project.fps)
     for(const name of Object.keys(obj.bones||{})){
       const b=r.actor.bones.find(x=>x.name===name)
       if(!b)continue
       b.userData.sceneBase=b.quaternion.clone()
-      b.quaternion.multiply(quaternionFor(sample(obj,'bone/'+name,frame)))
+      b.quaternion.multiply(quaternionFor(sample(obj,'bone/'+name,clock?.tracks??frame)))
     }
     r.root.updateMatrixWorld(true)
     // A raycast after moving the rig must not reuse a bind-pose bounding sphere.
@@ -236,7 +247,8 @@ export function createStage(canvas,callbacks){
         const r=actors.get(obj.id)
         if(!r)continue
         r.root.visible=obj.visible
-        const t=sample(obj,'transform',frame)
+        r.kickClock=r.kick && obj.visible ? actionClock(obj,frame) : null
+        const t=sample(obj,'transform',r.kickClock?.tracks??frame)
         r.root.position.fromArray(t.position)
         r.root.quaternion.copy(quaternionFor(t.rotation))
         r.root.scale.fromArray(t.scale)

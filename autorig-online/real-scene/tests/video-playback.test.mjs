@@ -155,6 +155,18 @@ function addMaster(doc) {
   return doc.aiMaster
 }
 
+function addAlternate(doc) {
+  const master = addMaster(doc)
+  master.name = 'Locked orbit'
+  master.kind = 'locked-orbit'
+  master.previous = {
+    name: 'MiniMax', url: '/scene/api/assets/' + 'b2'.repeat(32),
+    fps: 30, sourceFps: 30, start: 1, end: 450
+  }
+  for (const clip of doc.aiVideos) clip.mode = 'locked-orbit'
+  return master
+}
+
 test('the monitor plays seven adjacent H3 clips, retimed to exact scene intervals without approvals or generation', t => {
   const { doc, keys, element, players, active, tick } = setup(t)
   assert.equal(element('controls').hidden, false)
@@ -353,4 +365,115 @@ test('master invalidates in place on edit and falls back if media metadata or de
   assert.equal(movie.paused, true)
   assert.equal(active(), undefined)
   assert.equal(element('image').src, 'key-1')
+})
+
+test('A/B uses the same sample while paused, plays the chosen film with sound and preserves the edit', t => {
+  const { doc, ui, active, element, seek, players } = setup(t)
+  const primary = addAlternate(doc)
+  const saved = JSON.stringify(doc.aiMaster)
+  ui.update()
+  assert.equal(element('cut').hidden, false)
+  assert.equal(element('cut-letter').textContent, 'A')
+  assert.equal(element('cut-title').textContent, 'Locked orbit')
+  assert.match(element('cut').title, /Switch to MiniMax/)
+  assert.ok(players.every(player => !player.src && player.paused))
+  assert.equal(element('videos').children.length, 7)
+  for (const bar of element('videos').children) {
+    assert.match(bar.querySelector('.rat-caption').textContent, /^Locked orbit/)
+    assert.match(bar.title, /^Locked orbit/)
+  }
+  seek(246)
+  element('cut').fire('click')
+  const oldCut = active()
+  assert.equal(oldCut.src, primary.previous.url)
+  assert.equal(element('cut-letter').textContent, 'B')
+  assert.equal(element('cut-title').textContent, 'MiniMax')
+  oldCut.metadata(15)
+  assert.equal(oldCut.paused, true)
+  assert.equal(oldCut.currentTime, 245 / 30)
+  assert.equal(doc.frame, 246)
+  element('play-all').fire('click')
+  assert.equal(doc.frame, 1)
+  assert.equal(active().src, primary.previous.url)
+  assert.equal(active().muted, false)
+  assert.equal(active().playbackRate, 1)
+  assert.equal(active().currentTime, 0)
+  assert.equal(JSON.stringify(doc.aiMaster), saved)
+})
+
+test('switching cuts in playback reuses the warm buffer without losing the scene time or audio', t => {
+  const { doc, ui, active, element, players, tick } = setup(t)
+  const primary = addAlternate(doc)
+  ui.update()
+  element('play-all').fire('click')
+  const first = active()
+  first.metadata(15)
+  const other = players.find(player => player !== first)
+  assert.equal(other.src, primary.previous.url)
+  other.metadata(15)
+  first.currentTime = 221 / 30
+  tick()
+  assert.equal(doc.frame, 222)
+  element('cut').fire('click')
+  assert.equal(active(), other)
+  assert.equal(active().paused, false)
+  assert.equal(active().muted, false)
+  assert.equal(active().playbackRate, 1)
+  assert.equal(active().currentTime, 221 / 30)
+  assert.equal(first.paused, true)
+  other.currentTime = 277 / 30
+  tick()
+  element('cut').fire('click')
+  assert.equal(active().src, primary.url)
+  assert.equal(active().currentTime, 277 / 30)
+  assert.equal(active().paused, false)
+  assert.equal(doc.frame, 278)
+  active().finish()
+  assert.equal(doc.frame, 450)
+  assert.equal(active().paused, true)
+})
+
+test('only a complete current manifest with a distinct compatible alternate exposes A/B', t => {
+  const { doc, ui, active, element } = setup(t)
+  const primary = addAlternate(doc)
+  const valid = structuredClone(primary.previous)
+  for (const override of [
+    { start: 2 }, { end: 449 }, { fps: 60 }, { sourceFps: 24 }, { state: 'pending' },
+    { error: 'missing' }, { url: primary.url }, { url: '/scene/api/assets/not-a-hash' },
+    { url: 'https://untrusted.invalid/example.mp4' },
+  ]) {
+    primary.previous = { ...valid, ...override }
+    ui.update()
+    assert.equal(element('cut').hidden, true)
+    element('play-all').fire('click')
+    assert.equal(active().src, primary.url)
+    element('play').fire('click')
+  }
+  primary.previous = valid
+  ui.update()
+  element('cut').fire('click')
+  assert.equal(active().src, valid.url)
+  doc.aiVideos[2].digest = 'revised'
+  ui.update()
+  assert.equal(element('cut').hidden, true)
+  element('play-all').fire('click')
+  assert.equal(active().src, 'clip-0')
+})
+
+test('a prebuffered alternate of the wrong duration returns to the primary cut on the same frame', t => {
+  const { doc, ui, active, element, players, tick } = setup(t)
+  const primary = addAlternate(doc)
+  ui.update()
+  element('play-all').fire('click')
+  active().metadata(15)
+  players.find(video => video.hidden).metadata(14)
+  active().currentTime = 221 / 30
+  tick()
+  element('cut').fire('click')
+  assert.equal(element('cut').hidden, true)
+  assert.equal(active().src, primary.url)
+  assert.equal(active().paused, false)
+  active().metadata(15)
+  assert.equal(active().currentTime, 221 / 30)
+  assert.equal(doc.frame, 222)
 })
