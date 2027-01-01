@@ -27,10 +27,17 @@ export function identityPng(asset){
   return pending
 }
 
-export function stillDirection({scenePrompt='',prompt='',hasDepth=true,replaceBackground=true,hasPortrait=false,referenceGuide='',lockFraming=false,camera}) {
-  const index=hasDepth?3:2
+export function stillDirection({scenePrompt='',prompt='',hasDepth=true,rgbEnabled=true,replaceBackground=true,hasPortrait=false,referenceGuide='',lockFraming=false,camera}) {
+  const index=rgbEnabled&&hasDepth?3:2
   const lens=Number(camera?.lens)
   const focal=Number.isFinite(lens)&&lens>0?Number(lens.toFixed(1))+' mm ':''
+  if(!rgbEnabled)return [
+    'A single full-bleed live-action photograph. <image1> is a Z-depth guide only, white near and black far. Follow its '+focal+'framing, subject size, silhouette, occlusion and ground plane. Invent all light, materials, color and architecture from the story. Never show the grayscale map.',
+    hasPortrait?'<image2> supplies appearance only. Match the same subject at the angle in the depth map. Ignore reference pose, background, clothes and lighting. '+referenceGuide.replace(/^Image \d+ /,'Image 2 '):'',
+    lockFraming?'Use exactly the crop of the depth guide. Keep everything outside its frame out of view.':'',
+    prompt.trim(),
+    scenePrompt.trim()
+  ].filter(Boolean).join('\n')
   return [
     'One live-action film photograph. <image1> fixes the '+focal+'camera crop, pose, light direction, props and subject count. Keep its clothing unless the story specifies a replacement.',
     replaceBackground?'Rebuild the entire location from scratch, edge to edge. Replace the plain staging backdrop and every background surface, including the floor. Photograph a real, deep, detailed environment from the story. Match perspective and ground contact with natural cast shadows. No studio backdrop, copied CG architecture or empty void.':'Preserve the setting and architecture from image 1.',
@@ -41,4 +48,4 @@ export function stillDirection({scenePrompt='',prompt='',hasDepth=true,replaceBa
     scenePrompt.trim()
   ].filter(Boolean).join('\n')
 }
-export const cinemaSystem='You are the cinematographer of a live-action drama. Deliver one photograph of a real location with natural skin, fine film grain and fully clothed performers. Respect the reference roles. The exact shot takes priority over background events. No game graphics, captions or split frames.'
+export const cinemaSystem='You are the cinematographer of a live-action drama. Photograph fully clothed performers on location. The current shot has priority. Preserve subtle human asymmetry, lifelike skin, optical depth and natural exposure. No digital illustration, CG rendering, text or split frames.'

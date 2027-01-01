@@ -88,7 +88,7 @@ test('disabled context does not leak scene, text, attachments or photos to adjac
   doc.scenePrompt='Shared story'
   obj.sockets=[{name:'Hand',attachments:[{name:'Secret prop'}]}]
   obj.context={prompt:'Secret cast',photos:[{id:'ref',view:'face',asset:{id:'private',url:'/test/face'}}],choice:'ref'}
-  const settings={depth:false,blur:4,scene:false,objects:{[obj.id]:{text:false,photos:true,selection:['ref']}}}
+  const settings={rgb:true,depth:false,blur:4,scene:false,objects:{[obj.id]:{text:false,photos:true,selection:['ref']}}}
   doc.aiKeys=[{frame:44,prompt:'Turn',inputs:settings},{frame:45,prompt:'Stop'}]
   const key=frameContext(doc,44)
   assert.equal(key.view.depthEnabled,false)

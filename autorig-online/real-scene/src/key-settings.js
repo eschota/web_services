@@ -2,7 +2,8 @@ import {inputOptions} from './frame-inputs.js'
 import {bt,esc,modal} from './ui.js'
 
 export function editKey(key,doc,save){
-  const levels=inputOptions(doc,key.frame).guideStrengths
+  const options=inputOptions(doc,key.frame)
+  const levels=options.guideStrengths
   const rows=['3D layout','Photo','Depth'].map((name,i)=>
     '<label>'+name+'<input type="range" name="level'+i+'" min="0" max="1" step=".05" value="'+levels[i]+'" aria-label="'+name+' strength"><output>'+Number(levels[i]).toFixed(2)+'</output></label>'
   ).join('')
@@ -15,6 +16,8 @@ export function editKey(key,doc,save){
     '<div class="dialog-actions">'+bt('close',null,'Cancel','Cancel')+'<button type="submit" class="primary">Apply keyframe</button></div></form>')
   const form=dlg.querySelector('form')
   const sliders=[...form.querySelectorAll('input[type=range]')]
+  sliders[0].parentElement.hidden=!options.rgb
+  sliders[2].parentElement.hidden=!options.depth
   function show(){form.querySelector('.guide-strengths').hidden=!form.elements.custom.checked}
   for(const slider of sliders)slider.oninput=()=>{slider.nextElementSibling.value=Number(slider.value).toFixed(2)}
   form.elements.custom.onchange=show

@@ -172,6 +172,7 @@ test('a short automatic interval stays on MiniMax H3',async t=>{
   await api.run(api.submitVideo({firstUrl:still,lastUrl:end,seed:42,seconds:1.066666,prompt:'Flying kick'}))
   assert.equal(api.calls[0].body.checkpoint,'h3ErosMax_beta5_3185144.safetensors')
   assert.equal(api.calls[0].body.frame_count,124)
+  assert.deepEqual([api.calls[0].body.width,api.calls[0].body.height],[448,256])
   assert.equal(api.calls[0].body.image_url_end,end)
 })
 
@@ -224,4 +225,23 @@ test('queue position, worker and real progress are available before the output U
   ])
   assert.deepEqual(await api.run(api.taskStatus(task)),{state:'pending',farm:{position:6,total:19,progress:0}})
   assert.deepEqual(await api.run(api.taskStatus(task)),{state:'rendering',farm:{worker:'f15',progress:.47,stage:'sampling'}})
+})
+
+test('depth-only studio sends two pictures, never uploads even an accidentally supplied RGB buffer',async t=>{
+  const api=await fixture(t,[{url:reference(1)},{url:reference(2)},{task_id_string:task}])
+  await api.run(api.submitStill({rgbEnabled:false,rgb:png('must not leave studio'),depth:png('z'),portrait:png('right'),
+    scenePrompt:'Cathedral at dawn',camera:{lens:157},referenceGuide:'Image 3 has a face.',prompt:'The latch clicks.'}))
+  assert.equal(api.calls.length,3)
+  assert.equal(await api.calls[0].body.text(),'z')
+  assert.equal(await api.calls[1].body.text(),'right')
+  const req=api.calls[2].body
+  assert.equal(req.image_url,reference(1))
+  assert.deepEqual(req.reference_image_urls,[reference(2)])
+  assert.deepEqual(req.reference_strengths,[.8,1])
+  assert.deepEqual(req.reference_attenuate,[true,false])
+  assert.match(req.prompt,/<image1> is a Z-depth guide/)
+  assert.match(req.prompt,/<image2> supplies appearance only/)
+  assert.match(req.prompt,/157 mm/)
+  assert.doesNotMatch(req.prompt,/image3|image 3|keep its clothing|staging backdrop/i)
+  await assert.rejects(api.submitStill({rgbEnabled:false,depthEnabled:false}),/Enable depth/)
 })

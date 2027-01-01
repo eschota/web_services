@@ -9,12 +9,13 @@ export const blurSteps=[0,2,4,8,12]
 export function inputOptions(doc,frame) {
   const key=doc.aiKeys?.find(k=>k.frame===frame)
   const raw=key?.inputs??doc.aiInputDrafts?.[frame]??{}
+  const rgb=raw.rgb===true
   const levels=key?.guideStrengths||doc.guideStrengths||[]
   const legacyDepth=!(key?.guideStrengths?key.inputVersion:doc.inputVersion)&&levels[2]===.5
   const depthStrength=weight(raw.depthStrength,legacyDepth ? .8 : weight(levels[2],.8))
   return {
-    blur:blurSteps.includes(raw.blur)?raw.blur:0,
-    scene:raw.scene!==false,depth:raw.depth!==false,depthStrength,
+    rgb,blur:blurSteps.includes(raw.blur)?raw.blur:0,
+    scene:raw.scene!==false,depth:!rgb||raw.depth!==false,depthStrength,
     replaceBackground:raw.replaceBackground!==false,
     guideStrengths:[weight(levels[0],1),weight(levels[1],1),depthStrength],
     objects:raw.objects||{}

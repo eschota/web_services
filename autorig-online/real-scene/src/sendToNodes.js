@@ -89,7 +89,7 @@ async function transfer(payload) {
           const note=target.document.querySelector('p')
           if(note)note.textContent='Preparing keyframe '+(i+1)+' of '+data.frames.length+'…'
         }
-        media.frames.push(await mediaReference(checkedMedia(frame.rgb||frame,'image')))
+        media.frames.push(await mediaReference(checkedMedia(frame.primary||frame.rgb||frame,'image')))
         media.depths.push(frame.depth ? await mediaReference(checkedMedia(frame.depth,'image')) : null)
         if(frame.portrait&&!seen.has(frame.portrait))seen.set(frame.portrait,await mediaReference(checkedMedia(frame.portrait,'image')))
         media.portraits.push(seen.get(frame.portrait)||null)

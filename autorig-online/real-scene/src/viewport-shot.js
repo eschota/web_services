@@ -44,10 +44,12 @@ function checkbox(parent, text, label, name) {
 }
 
 function inputsFor(value) {
+  const rgb = value?.rgb === true
   return {
     ...value,
+    rgb,
     blur: blurs.includes(value?.blur) ? value.blur : 0,
-    depth: value?.depth !== false,
+    depth: !rgb || value?.depth !== false,
     depthStrength: Number.isFinite(value?.depthStrength) ? clamp(value.depthStrength, 0, 1) : .8,
     scene: value?.scene !== false,
     replaceBackground: value?.replaceBackground !== false,
@@ -159,8 +161,7 @@ export function createViewportShot({viewport, getDoc, state, seek, updateShot, o
   prompt.rows = 3
   prompt.placeholder = 'Describe this frame…'
   const guide = node(body, 'div', 'rsvs-guide')
-  const rgb = checkbox(guide, 'RGB 3D', 'RGB 3D · required', 'rgb')
-  rgb.disabled = rgb.checked = true
+  const rgb = checkbox(guide, 'RGB 3D', 'RGB 3D', 'rgb')
   const blurLabel = node(guide, 'label', 'rsvs-blur', 'Blur RGB')
   const blur = node(blurLabel, 'select', '')
   blur.setAttribute('aria-label', 'Blur RGB')
@@ -327,11 +328,17 @@ export function createViewportShot({viewport, getDoc, state, seek, updateShot, o
     const stamp = JSON.stringify(inputs)
     if (renderedInputs === stamp) return
     renderedInputs = stamp
+    rgb.checked = inputs.rgb
+    guide.classList.toggle('rsvs-depth-only', !inputs.rgb)
     blur.value = String(inputs.blur)
+    blur.disabled = blurLabel.hidden = !inputs.rgb
+    depth.disabled = !inputs.rgb
+    depth.parentElement.title = inputs.rgb ? 'Depth' : 'Depth is required when RGB 3D is off'
     depth.checked = inputs.depth
     strength.disabled = !inputs.depth
     if (document.activeElement !== strength) strength.value = String(inputs.depthStrength)
     scenePrompt.checked = inputs.scene
+    replaceBackground.disabled = replaceBackground.parentElement.hidden = !inputs.rgb
     replaceBackground.checked = inputs.replaceBackground
     thumbnails.replaceChildren()
     function guideCell(label, title, src) {
@@ -340,8 +347,9 @@ export function createViewportShot({viewport, getDoc, state, seek, updateShot, o
       if (src) thumbnail(cell, {asset:{url:src}}, cell.title)
       node(cell, 'span', '', label)
     }
-    guideCell('1 · RGB', 'Camera, set and pose', guideThumb)
-    if(inputs.depth)guideCell('2 · Z', 'Depth · '+inputs.depthStrength, depthThumb)
+    if (inputs.rgb) guideCell('1 · RGB', 'Camera, set and pose', guideThumb)
+    if (inputs.depth) guideCell((inputs.rgb ? '2' : '1') + ' · Z', 'Depth · ' + inputs.depthStrength, depthThumb)
+    const port = inputs.rgb && inputs.depth ? 3 : 2
     for (const [i, object] of subjects.entries()) {
       const row = objects.children[i]
       const selected = inputs.objects[object.id] || {}
@@ -377,7 +385,6 @@ export function createViewportShot({viewport, getDoc, state, seek, updateShot, o
       for (const photo of list) {
         const tip = photoInfo(photo, object)
         const cell = node(thumbnails, 'span', 'rsvs-thumb')
-        const port=inputs.depth?3:2
         cell.title = 'Image '+port+' · Appearance · '+tip
         thumbnail(cell, photo, tip)
         node(cell, 'span', '', port+' · '+(names.get(photo.view) || photo.view))
@@ -416,7 +423,8 @@ export function createViewportShot({viewport, getDoc, state, seek, updateShot, o
     toggle.classList.toggle('rsvs-has-key', !!key)
     paintJob()
     const {guideStrengths,...defaults}=inputOptions(doc,at)
-    inputs = inputsFor(pending?.patch.inputs ?? defaults)
+    const saved = key?.inputs ?? doc.aiInputDrafts?.[at]
+    inputs = inputsFor(pending?.patch.inputs ?? {...defaults, rgb: defaults.rgb ?? saved?.rgb})
     const next = activeObjects(doc, at)
     subjects = next
     describeSelection()
@@ -524,10 +532,14 @@ export function createViewportShot({viewport, getDoc, state, seek, updateShot, o
     changeInputs()
   })
   on(guide, 'change', e => {
-    if (e.target === depth) inputs.depth = depth.checked
-    if (e.target === blur) inputs.blur = Number(blur.value)
+    if (e.target === rgb) {
+      inputs.rgb = rgb.checked
+      if (!inputs.rgb) inputs.depth = true
+    }
+    if (e.target === depth) inputs.depth = !inputs.rgb || depth.checked
+    if (e.target === blur && inputs.rgb) inputs.blur = Number(blur.value)
     if (e.target === scenePrompt) inputs.scene = scenePrompt.checked
-    if (e.target === replaceBackground) inputs.replaceBackground = replaceBackground.checked
+    if (e.target === replaceBackground && inputs.rgb) inputs.replaceBackground = replaceBackground.checked
     if (e.target === strength) {
       const next = Number.isFinite(strength.valueAsNumber) ? clamp(strength.valueAsNumber, 0, 1) : .8
       const same = next === inputs.depthStrength

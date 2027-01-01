@@ -218,7 +218,14 @@
 .rsvs-check, .rsvs-blur, .rsvs-strength { font-size: 11.5px; color: #ced1d9; }
 .rsvs-check { min-height: 19px; cursor: pointer; }
 .rsvs-check:has(input:disabled) { opacity: .48; cursor: default; }
-.rsvs-check:has([data-input="rgb"]) { opacity: 1; }
+.rsvs-depth-only .rsvs-check:has([data-input="depth"]) { opacity: 1; }
+.rsvs-depth-only .rsvs-check:has([data-input="depth"])::after {
+  content: "Required";
+  font-size: 10px;
+  color: #aab0bd;
+}
+.rsvs-guide.rsvs-depth-only .rsvs-strength { grid-column: 2; grid-row: 2; }
+.rsvs-guide.rsvs-depth-only .rsvs-check:has([data-input="scene"]) { grid-column: 1; grid-row: 2; }
 .rsvs-guide .rsvs-check:last-child { min-width:0; }
 .rsvs-check input[type="checkbox"] { width: 13px; height: 13px; flex: none; cursor: inherit; accent-color: var(--rsvs-ink); }
 .rsvs-blur, .rsvs-strength { justify-content: space-between; gap: 5px; }
@@ -308,6 +315,11 @@
 .rsvs-error { color: #ffa49b; border-top: 1px solid #734a49; padding: 6px 10px; overflow-wrap: anywhere; }
 .rsvs-error:empty { display: none; }
 .rsvs-narrow .rsvs-guide { grid-template-columns: 1fr; }
+.rsvs-narrow .rsvs-guide.rsvs-depth-only .rsvs-strength,
+.rsvs-narrow .rsvs-guide.rsvs-depth-only .rsvs-check:has([data-input="scene"]) {
+  grid-column: auto;
+  grid-row: auto;
+}
 .rsvs-narrow .rsvs-object-head { flex-wrap: wrap; }
 .rsvs-narrow .rsvs-object-head strong { flex-basis: 100%; }
 @media (max-height: 600px) {

@@ -217,7 +217,10 @@ export function createAIQueue({
           if (usable(job)) return capture(job.members.values().next().value.key.frame)
         })
         if (!usable(job)) return
-        if (!buffers?.rgb || (buffers.depthEnabled!==false && !buffers.depth)) throw new Error('Both RGB and depth captures are required.')
+        if (!buffers || (buffers.rgbEnabled!==false && !buffers.rgb) ||
+            (buffers.depthEnabled!==false && !buffers.depth) ||
+            (buffers.rgbEnabled===false && buffers.depthEnabled===false))
+          throw new Error('Missing requested RGB or depth capture.')
         request = () => render.submitStill({ ...buffers, prompt, seed, signal })
       }
       const submitted = await submit(() => {
@@ -454,6 +457,8 @@ export function createAIQueue({
     if(!context)return {keys:[],ids:new Set()}
     const keys=context.doc.aiKeys.filter(k=>['scheduled','capturing','pending'].includes(k.state))
     const ids=new Set(keys.filter(k=>k.taskSceneId===context.id&&k.taskId).map(k=>k.taskId))
+    for(const k of context.doc.aiKeys)for(const v of k.variants||[])
+      if(v.state==='pending'&&v.taskId)ids.add(v.taskId)
     // A newer edit may have replaced the key while an earlier job was waiting.
     for(const entry of context.cache.values())if(entry.sceneId===context.id&&entry.kind==='still'&&entry.taskId&&entry.state==='pending')ids.add(entry.taskId)
     return {keys,ids}
@@ -491,6 +496,10 @@ export function createAIQueue({
       const result=await render.cancelPending(batch)
       for(const k of Object.keys(totals))totals[k]+=result[k]
       if(result.cancelled===batch.length){
+        for(const key of scene.doc.aiKeys)for(const v of key.variants||[])if(v.state==='pending'&&batch.includes(v.taskId)){
+          Object.assign(v,{state:'cancelled',taskId:null,farm:null})
+          if(context===scene)changed(key)
+        }
         for(const entry of [...scene.cache.values()])if(entry.state==='pending'&&batch.includes(entry.taskId))
           remember(scene,{...entry,state:'cancelled',updatedAt:now()})
         for(const key of scene.doc.aiKeys)if(key.state==='pending'&&batch.includes(key.taskId)){

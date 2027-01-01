@@ -33,8 +33,10 @@ function stillInputs(data, index, view) {
   const photoWeight = guideWeight(levels, 1, 1)
   const depthWeight = guideWeight(levels, 2, .8)
   const portrait = data.portraits?.[index] === undefined ? data.portrait : data.portraits[index]
-  const depth = view.depthEnabled === false ? null : data.depths?.[index]
-  return { rgbWeight, photoWeight, depthWeight, depth, portrait }
+  // With color off, frames[index] already holds the depth capture. It is
+  // connected once as the primary image, never again as a secondary image.
+  const extraDepth = view.rgbEnabled === false || view.depthEnabled === false ? null : data.depths?.[index]
+  return { rgbWeight, photoWeight, depthWeight, extraDepth, portrait }
 }
 
 function shots(graph, data) {
@@ -53,7 +55,8 @@ function shots(graph, data) {
     }
   }
   const connect = (from, output, to, input) => graph.links.push({ from, output, to, input })
-  const source = i => data.photo ? 'photo_' + i : 'guide_' + i
+  const primary = i => (data.contexts?.[i]?.view?.rgbEnabled === false ? 'depth_' : 'guide_') + i
+  const source = i => data.photo ? 'photo_' + i : primary(i)
   const socket = data.photo ? 'image_url_string' : 'value'
   const directions = String(data.prompt || '').split('\n')
   const addText = (id, x, y, text) => {
@@ -86,17 +89,20 @@ function shots(graph, data) {
     const cue = addText('cue_' + i, 30, y, view.framePrompt ?? data.stillPrompts?.[i])
     const objects = addText('objects_' + i, 30, y + 325, view.objectPrompt)
     contexts.push({ sceneNode, cue, objects })
-    const id = 'guide_' + i
+    const rgbEnabled = view.rgbEnabled !== false
+    if (!rgbEnabled && view.depthEnabled === false) throw new Error('Each keyframe needs an RGB or depth guide.')
+    const id = primary(i)
     graph.nodes.push({ ...mediaNode(id, y, points[i]), x: 910 })
     if (data.photo) {
-      const { depth, portrait, rgbWeight, depthWeight, photoWeight } = stillInputs(data, i, view)
+      const { extraDepth, portrait, rgbWeight, depthWeight, photoWeight } = stillInputs(data, i, view)
       const direction = stillDirection({
-        prompt: '', replaceBackground: view.replaceBackground, hasDepth: !!depth, hasPortrait: !!portrait,
+        prompt: '', replaceBackground: view.replaceBackground, rgbEnabled,
+        hasDepth: !rgbEnabled || !!extraDepth, hasPortrait: !!portrait,
         referenceGuide: portrait ? ctx.guide : '', lockFraming: view.lockFraming, camera: view.camera,
       })
       const layout = addText('layout_' + i, 30, y + 649, direction)
       combine('frame_text_' + i, 468, y, [layout, cue, sceneNode, objects])
-      const params = { ...editParams, width: 1792, height: 1008, rs_1: rgbWeight }
+      const params = { ...editParams, width: 1792, height: 1008, rs_1: rgbEnabled ? rgbWeight : depthWeight }
       if (view.seed != null) {
         if (!Number.isSafeInteger(view.seed) || view.seed < 0) throw new Error('The frame seed must be a nonnegative integer.')
         params.seed = view.seed
@@ -104,8 +110,8 @@ function shots(graph, data) {
       graph.nodes.push({ id: source(i), kind: 'service', service: 'qwen_image', x: 1390, y, params })
       connect('frame_text_' + i, 'answer_string', source(i), 'prompt')
       connect(id, 'value', source(i), 'image')
-      if (depth) {
-        graph.nodes.push({ ...mediaNode('depth_' + i, y + 478, depth), x: 910 })
+      if (extraDepth) {
+        graph.nodes.push({ ...mediaNode('depth_' + i, y + 478, extraDepth), x: 910 })
         connect('depth_' + i, 'value', source(i), 'reference_2')
         params.rs_2 = depthWeight
       }
@@ -115,7 +121,7 @@ function shots(graph, data) {
           graph.nodes.push({ ...mediaNode(key, y + 650, portrait), x: 468 })
           photos.set(portrait, key)
         }
-        const ordinal = depth ? 3 : 2
+        const ordinal = extraDepth ? 3 : 2
         connect(photos.get(portrait), 'value', source(i), 'reference_' + ordinal)
         params['rs_' + ordinal] = photoWeight
       }

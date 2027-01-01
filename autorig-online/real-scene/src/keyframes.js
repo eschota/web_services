@@ -23,12 +23,14 @@ async function renderStills(stage,doc,frames,photo,onProgress){
       doc.frame=f
       stage.evaluate()
       const {color,depth:depthMap}=captureGuides(stage,doc,f,photo)
-      const blob=await new Promise(done=>color.toBlob(done,'image/png'))
+      const primary=color||depthMap
+      const blob=await new Promise(done=>primary.toBlob(done,'image/png'))
       if(!blob)throw Error('Unable to render frame '+f)
-      const depth=depthMap?await new Promise(done=>depthMap.toBlob(done,'image/png')):null
-      if(depthMap&&!depth)throw Error('Unable to capture depth for frame '+f)
+      const depth=color&&depthMap?await new Promise(done=>depthMap.toBlob(done,'image/png')):null
+      if(color&&depthMap&&!depth)throw Error('Unable to capture depth for frame '+f)
       const resolved=photo?await frameReferences(doc,f):frameContext(doc,f)
-      stills.push({rgb:blob,depth,...resolved})
+      if(!photo)resolved.view={...resolved.view,rgbEnabled:true,depthEnabled:false}
+      stills.push({primary:blob,depth,...resolved})
       onProgress(f)
     }
     return stills

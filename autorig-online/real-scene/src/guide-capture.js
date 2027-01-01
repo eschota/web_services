@@ -45,6 +45,11 @@ export function captureGuides(stage,doc,frame,photo=true){
   const options=inputOptions(doc,frame)
   const canvas=stage.renderer.domElement
   const {width:w,height:h}=canvas
+  if(photo&&!options.rgb){
+    stage.setPass('depth')
+    stage.draw()
+    return {color:null,depth:copyOf(canvas).out}
+  }
   stage.setPass('beauty')
   stage.draw()
   const rgb=copyOf(canvas)

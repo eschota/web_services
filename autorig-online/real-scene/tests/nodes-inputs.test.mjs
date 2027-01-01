@@ -154,6 +154,54 @@ test('zero influence retains enabled pictures and global direction stays absent 
   assert.deepEqual(inputs('motion_text_1'), { text_1: 'action_1', text_2: 'cue_0', text_3: 'cue_1' })
 })
 
+test('depth-first keys use the primary capture once, with the actor in the second socket', t => {
+  const guide = 'Image 2 has one reference for Sura.'
+  const view = { rgbEnabled: false, depthEnabled: true, guideStrengths: [.45, .9, .8], camera: { lens: 65 } }
+  const { graph, node, inputs } = inspect(t, {
+    frames: [media(17)], depths: [null], portraits: [media(33)], contexts: [{ view, guide }],
+  })
+  assert.equal(node('guide_0'), undefined)
+  assert.equal(node('depth_0').value, media(17))
+  assert.equal(node('views_0').value, media(33))
+  assert.equal(graph.nodes.filter(n => n.entity_type === 'media').length, 2)
+  assert.deepEqual(inputs('photo_0'), { image: 'depth_0', reference_2: 'views_0', prompt: 'frame_text_0' })
+  const params = node('photo_0').params
+  assert.deepEqual([params.rs_1, params.rs_2, params.rs_3], [.8, .9, undefined])
+  assert.equal(node('layout_0').value, stillDirection({
+    prompt: '', rgbEnabled: false, hasDepth: true, hasPortrait: true, camera: view.camera, referenceGuide: guide,
+  }))
+  assert.ok(!graph.nodes.some(item => item.service?.startsWith('video')))
+})
+
+test('depth alone keeps its default strength and mixed RGB keys retain socket and cue order', t => {
+  const { graph, node, inputs } = inspect(t, {
+    frames: [media(11), media(12), media(13)], depths: [null, media(22), null],
+    portraits: [null, media(32), media(32)], times: [0, 5, 10],
+    contexts: [
+      { view: { rgbEnabled: false, depthEnabled: true, framePrompt: 'Low angle' } },
+      { view: { framePrompt: 'Closeup', guideStrengths: [.6, .5, .3] } },
+      { view: { rgbEnabled: false, depthEnabled: true, guideStrengths: [1, .35, 0] } },
+    ],
+    approvedForVideo: true,
+  })
+  assert.deepEqual(inputs('photo_0'), { image: 'depth_0', prompt: 'frame_text_0' })
+  assert.equal(node('photo_0').params.rs_1, .8)
+  assert.equal(node('photo_0').params.rs_2, undefined)
+  assert.equal(node('layout_0').value, stillDirection({ prompt: '', rgbEnabled: false, hasDepth: true, hasPortrait: false }))
+  assert.deepEqual(inputs('photo_1'), {
+    image: 'guide_1', reference_2: 'depth_1', reference_3: 'views_1', prompt: 'frame_text_1',
+  })
+  assert.deepEqual(inputs('photo_2'), { image: 'depth_2', reference_2: 'views_1', prompt: 'frame_text_2' })
+  assert.equal(node('depth_2').value, media(13))
+  assert.equal(node('photo_2').params.rs_1, 0)
+  assert.equal(node('photo_2').params.rs_2, .35)
+  assert.equal(graph.nodes.filter(n => n.entity_type === 'media').length, 5)
+  assert.equal(inputs('take_1').image, 'photo_0')
+  assert.equal(inputs('take_2').image_url_end, 'photo_2')
+  assert.equal(inputs('frame_text_0').text_2, 'cue_0')
+  assert.equal(inputs('frame_text_1').text_2, 'cue_1')
+})
+
 test('graph refuses misaligned arrays and invalid sources before changing the page', t => {
   const malformed = [
     { depths: [media(5), media(6)] },
@@ -161,6 +209,7 @@ test('graph refuses misaligned arrays and invalid sources before changing the pa
     { frames: ['https://other.invalid/renderfin/render/real-scene/' + 'a'.repeat(48) + '.png'] },
     { contexts: [{ view: { seed: -1 } }] },
     { contexts: [{ view: { guideStrengths: [1, 2, 1] } }] },
+    { contexts: [{ view: { rgbEnabled: false, depthEnabled: false } }] },
   ]
   for (const patch of malformed) {
     const { graph, reply } = send(t, patch)

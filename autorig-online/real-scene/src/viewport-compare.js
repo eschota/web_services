@@ -343,6 +343,7 @@ export function createViewportCompare({viewport, getDoc, stage, state}) {
   update()
   return {
     update,
+    showVariant(){if(mode==='off')command('ai');update()},
     button() {
       const current = ready && mode !== 'off' && !observedBusy
       return '<button type="button" class="square rs-ab-toggle' + (current ? ' active' : '') +

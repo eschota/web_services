@@ -1,7 +1,7 @@
 import {approved,approvedTake} from './approvals.js'
 import {
   ListX, Check, SlidersHorizontal, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, Film, Image, ImagePlus,
-  Link2, LoaderCircle, Maximize2, Pause, Play, RefreshCw, Sparkles, Trash2, createElement,
+  Link2, ListVideo, LoaderCircle, Maximize2, Pause, Play, RefreshCw, Sparkles, Trash2, createElement,
 } from 'lucide'
 import './ai-timeline.css'
 
@@ -10,6 +10,33 @@ const working = item => /scheduled|capturing|queued|pending|wait|submit|process|
 const failed = item => !!item?.error || /fail|error|cancel/i.test(item?.state || '')
 const complete = item => !!item?.url && !failed(item) && !working(item)
 const interval = clip => clip.start + '–' + clip.end
+const masterSelection = 'master'
+const assetUrl = /^\/scene\/api\/assets\/[0-9a-f]{64}$/
+
+function validatedMaster(doc, keys, clips) {
+  const master = doc.aiMaster
+  if (!master || typeof master.url !== 'string' || !assetUrl.test(master.url) ||
+      master.error || (master.state && master.state !== 'completed')) return null
+  if (!Number.isFinite(doc.fps) || doc.fps <= 0 || master.fps !== doc.fps || master.sourceFps !== doc.fps ||
+      master.start !== 1 || master.end !== doc.end || !Number.isInteger(master.end) || master.end <= master.start) return null
+  if (!Array.isArray(master.keyDigests) || !Array.isArray(master.clipDigests) ||
+      doc.aiKeys?.length !== keys.length || doc.aiVideos?.length !== clips.length ||
+      clips.length < 1 || clips.length !== keys.length - 1 || keys.length !== master.keyDigests.length ||
+      clips.length !== master.clipDigests.length || keys[0].frame !== master.start || keys.at(-1).frame !== master.end) return null
+  const matches = (entry, hash) => entry.state === 'completed' && complete(entry) &&
+    typeof hash === 'string' && hash.length > 0 && entry.digest === hash
+  if (!keys.every((key, i) => Number.isInteger(key.frame) && matches(key, master.keyDigests[i]))) return null
+  if (!clips.every((clip, i) => {
+    const first = keys[i], last = keys[i + 1]
+    if (clip.start !== first.frame || clip.end !== last.frame || !matches(clip, master.clipDigests[i])) return false
+    if (clip.firstUrl && clip.firstUrl !== first.url || clip.lastUrl && clip.lastUrl !== last.url) return false
+    const signature = clip.signature
+    return (!signature?.fps || signature.fps === doc.fps) &&
+      (!signature?.a || signature.a === first.digest) && (!signature?.b || signature.b === last.digest)
+  })) return null
+  return master
+}
+
 const progress = item => {
   if (!item) return ''
   if (item.state === 'cancelled') return 'Cancelled'
@@ -106,15 +133,22 @@ export function createAITimeline({
   const top = element(monitor, 'div', 'rat-monitor-head')
   const kind = element(top, 'span', 'rat-monitor-kind', 'Preview')
   const status = element(top, 'span', 'rat-status')
+  const playAll = button(top, 'rat-play-all', ListVideo, 'Play generated clips from the beginning')
   const expand = button(top, 'rat-expand', Maximize2, 'Full-screen preview')
   const viewport = element(monitor, 'div', 'rat-media')
   const image = element(viewport, 'img', 'rat-image')
   image.alt = 'AI keyframe preview'
   image.draggable = false
-  const video = element(viewport, 'video', 'rat-video')
-  video.playsInline = true
-  video.preload = 'metadata'
-  video.muted = true
+  const players = [element(viewport, 'video', 'rat-video'), element(viewport, 'video', 'rat-video')]
+  for (const player of players) {
+    player.playsInline = true
+    player.preload = 'metadata'
+    player.muted = true
+    player.hidden = true
+  }
+  let [video, standby] = players
+  standby.className = 'rat-video-buffer'
+  let bufferedUrl = '', playing = null, pendingScrub = null
   const placeholder = element(viewport, 'div', 'rat-placeholder')
   icon(placeholder, Image)
   const error = element(viewport, 'div', 'rat-error')
@@ -138,7 +172,7 @@ export function createAITimeline({
   let windowLeft = 1, span = 1, pixels = 1, barWidth = 1
   let signature = '', lastModePair = ''
   const preferred = new Map()
-  let keys = [], clips = [], markers = [], bars = []
+  let keys = [], clips = [], markers = [], bars = [], master = null
   let selectedVideo = null, selectedKey = null, sourceId = null
   let syncEnabled = true, emitting = false, currentVideo = null
   let previewStamp = '', previewToken = 0, notice = ''
@@ -185,17 +219,97 @@ export function createAITimeline({
   }
 
   function stopVideo() {
+    playing = null
+    pendingScrub = null
     video.pause()
     cancelAnimationFrame(playRequest)
     playRequest = null
+    if (play.title === 'Pause generated video') {
+      play.replaceChildren(createElement(Play))
+      label(play, 'Play generated video')
+    }
+  }
+
+  function clearStandby() {
+    bufferedUrl = ''
+    if (!standby.hasAttribute('src')) return
+    standby.pause()
+    standby.removeAttribute('src')
+    standby.load()
+  }
+
+  function nextClip(clip) {
+    return clips.find(candidate => candidate.start === clip.end && complete(candidate))
+  }
+
+  function preloadNext() {
+    const next = syncEnabled && currentVideo && currentVideo !== master && nextClip(currentVideo)
+    if (!next) return clearStandby()
+    if (bufferedUrl === next.url) return
+    bufferedUrl = next.url
+    standby.preload = 'auto'
+    standby.src = next.url
+    standby.load()
+  }
+
+  function outgoingClip() {
+    return clips.find(clip => clip.start === frame() && complete(clip))
+  }
+
+  function selectClip(clip, at) {
+    selectedVideo = clip === master ? masterSelection : interval(clip)
+    selectedKey = null
+    emitting = true
+    try {
+      if (frame() !== at) seek(at)
+      update()
+    } finally {
+      emitting = false
+    }
+  }
+
+  function startPlaying() {
+    if (!currentVideo || !complete(currentVideo)) return
+    if (timeline.querySelector('.tl-play')?.title.startsWith('Pause')) seek(frame())
+    if (syncEnabled) seekPreview(clamp((frame() - currentVideo.start) / (currentVideo.end - currentVideo.start), 0, 1))
+    const intent = { player: video, token: sourceId }
+    playing = intent
+    // The mastered soundtrack is enabled only on an explicit playback action.
+    video.muted = currentVideo !== master
+    actionError = ''
+    showError('')
+    preloadNext()
+    retime()
+    video.play().catch(error => {
+      if (playing !== intent) return
+      if (playSourceClips()) return
+      stopVideo()
+      handleError(error)
+    })
+  }
+
+  function playSourceClips() {
+    if (!playing || !currentVideo || currentVideo !== master) return false
+    const at = frame()
+    const segment = clips.find(clip => complete(clip) && at >= clip.start && at < clip.end)
+    if (!segment) return false
+    stopVideo()
+    selectClip(segment, at)
+    startPlaying()
+    return true
   }
 
   function jump(f, clip = null, imageFrame = null) {
     commitPrompt()
     stopVideo()
-    selectedVideo = clip ? interval(clip) : null
-    selectedKey = imageFrame
     actionError = ''
+    if (clip) {
+      selectClip(clip, f)
+      alignPlayer()
+      return
+    }
+    selectedVideo = null
+    selectedKey = imageFrame
     seek(f)
     update()
   }
@@ -223,11 +337,11 @@ export function createAITimeline({
       marker.dataset.frame = key.frame
       marker.dataset.status = progress(key)
       marker.classList.toggle('rat-approved',approved(key))
-      if (key.url || key.previousUrl || key.guideThumb) {
+      if (key.url || key.previousUrl || key.guideThumb || key.depthThumb) {
         const pic = element(marker, 'img', 'rat-key-thumb')
         pic.alt = ''
         pic.draggable = false
-        pic.src = key.url || key.previousUrl || key.guideThumb
+        pic.src = key.url || key.previousUrl || key.guideThumb || key.depthThumb
       } else {
         icon(marker, failed(key) ? CircleAlert : working(key) ? LoaderCircle : Image)
       }
@@ -309,26 +423,50 @@ export function createAITimeline({
   }
 
   function videoFraction() {
+    if (currentVideo && currentVideo === master) {
+      return clamp(video.currentTime * master.fps / (master.end - master.start), 0, 1)
+    }
     return video.duration > 0 ? clamp(video.currentTime / video.duration, 0, 1) : 0
   }
   function refreshPlayer() {
     const active = currentVideo
     if (!active) return
+    if (!Number.isFinite(video.duration) || video.duration <= 0 || pendingScrub != null) {
+      if (playing && !video.paused) playRequest = requestAnimationFrame(refreshPlayer)
+      return
+    }
     const normalized = videoFraction()
     scrub.value = normalized
-    const f = Math.round(active.start + normalized * (active.end - active.start))
+    const f = active === master
+      ? Math.min(master.end, master.start + Math.floor(video.currentTime * master.fps + 1e-6))
+      : Math.round(active.start + normalized * (active.end - active.start))
     syncLabel(time, String(f))
-    if (syncEnabled && !video.paused && frame() !== f) {
+    if (syncEnabled && playing && !video.paused && frame() !== f) {
       emitting = true
       try { seek(f) } finally { emitting = false }
     }
-    if (!video.paused) playRequest = requestAnimationFrame(refreshPlayer)
+    if (playing && !video.paused) playRequest = requestAnimationFrame(refreshPlayer)
+  }
+  function seekPreview(ratio) {
+    if (!currentVideo || !Number.isFinite(video.duration) || video.duration <= 0) {
+      pendingScrub = ratio
+      return
+    }
+    pendingScrub = null
+    // currentTime == duration dispatches an ended event on several engines,
+    // even for a paused seek. Keep the playhead on the last decoded sample.
+    const halfSample = .5 / (Number(currentVideo.sourceFps) > 0 ? currentVideo.sourceFps : 24)
+    const timestamp = currentVideo === master
+      ? Math.round(ratio * (master.end - master.start)) / master.fps
+      : ratio * video.duration
+    const at = Math.min(timestamp, Math.max(0, video.duration - halfSample))
+    if (Math.abs(video.currentTime - at) > .001) video.currentTime = at
   }
   function alignPlayer() {
-    if (!currentVideo || !syncEnabled || emitting || !Number.isFinite(video.duration) || !video.paused) return
-    const ratio = clamp((frame() - currentVideo.start) / Math.max(1, currentVideo.end - currentVideo.start), 0, 1)
-    const at = ratio * video.duration
-    if (Math.abs(video.currentTime - at) > .006) video.currentTime = at
+    if (!currentVideo || emitting || playing || !video.paused) return
+    if (!syncEnabled && pendingScrub == null) return
+    const ratio = pendingScrub ?? clamp((frame() - currentVideo.start) / (currentVideo.end - currentVideo.start), 0, 1)
+    seekPreview(ratio)
     scrub.value = ratio
     syncLabel(time, String(Math.round(currentVideo.start + ratio * (currentVideo.end - currentVideo.start))))
   }
@@ -354,29 +492,40 @@ export function createAITimeline({
   function updatePreview(doc) {
     const f = frame()
     const exact = byFrame(f)
-    const pinned = clips.find(c => interval(c) === selectedVideo)
-    const inRange = c => c.start <= f && f <= c.end
-    const clip = pinned && (inRange(pinned) || !syncEnabled || !video.paused)
+    const pinned = selectedVideo === masterSelection ? master : clips.find(c => interval(c) === selectedVideo)
+    const inRange = c => c.start <= f && (f < c.end || (f === doc.end && f === c.end))
+    const keepEnd = pinned && pinned.end === f && (emitting || playing || pinned === currentVideo)
+    const clip = pinned && (inRange(pinned) || keepEnd || !syncEnabled || playing)
       ? pinned : clips.find(c => inRange(c) && (complete(c) || working(c) || failed(c)))
     const selected = selectedKey === f ? exact : null
     const item = selected || (pinned === clip && pinned ? clip : exact || clip)
     const movie = !!(item && item.start != null)
-    const url = item?.url || item?.previousUrl || (!movie&&item?.guideThumb)
-    const token = item ? (movie ? 'v' + interval(item) : 'i' + item.frame) + '|' + (url || '') : 'viewport'
+    const url = item?.url || item?.previousUrl || (!movie&&(item?.guideThumb||item?.depthThumb))
+    const token = item ? (item === master ? masterSelection : movie ? 'v' + interval(item) : 'i' + item.frame) + '|' + (url || '') : 'viewport'
     if (sourceId !== token) {
       stopVideo()
       previewToken++
       previewStamp = ''
       sourceId = token
       notice = ''
-      if (video.hasAttribute('src')) {
+      const warm = movie && url && bufferedUrl === url
+      if (warm) {
+        video.hidden = true
+        const old = video
+        video = standby
+        standby = old
+        video.className = 'rat-video'
+        standby.className = 'rat-video-buffer'
+        bufferedUrl = ''
+      } else if (video.hasAttribute('src')) {
         video.removeAttribute('src')
         video.load()
       }
       image.removeAttribute('src')
       image.hidden = video.hidden = placeholder.hidden = true
       if (movie && url) {
-        video.src = url
+        video.muted = true
+        if (!warm) video.src = url
         video.hidden = false
       } else if (url) {
         image.src = url
@@ -385,8 +534,13 @@ export function createAITimeline({
     }
     currentVideo = movie && url ? item : null
     if (!url) fallbackImage(doc)
-    controls.hidden = !currentVideo
-    const name = movie ? 'Clip ' + interval(item) : item ? (item.url?'Key ':item.previousUrl?'Last image ':'3D guide ') + item.frame : 'Viewport'
+    controls.hidden = !currentVideo && !outgoingClip()
+    if (!currentVideo && !controls.hidden) {
+      scrub.value = 0
+      syncLabel(time, String(f))
+    }
+    const name = movie && item === master ? 'Master ' + interval(item)
+      : movie ? 'Clip ' + interval(item) : item ? (item.url?'Key ':item.previousUrl?'Last image ':'3D guide ') + item.frame : 'Viewport'
     syncLabel(kind, name)
     const farm=item?.farm
     let phase=progress(item)
@@ -412,6 +566,7 @@ export function createAITimeline({
     const f = Math.round(doc.frame)
     if (doc.id !== sceneId) {
       stopVideo()
+      clearStandby()
       sourceId = selectedKey = selectedVideo = null
       draft = null
       clearTimeout(inputTimer)
@@ -421,7 +576,10 @@ export function createAITimeline({
     } else if (priorFrame !== f && draft) commitPrompt()
     if (priorFrame !== f) {
       if (selectedKey !== f) selectedKey = null
-      if (!emitting && currentVideo && !video.paused && syncEnabled) stopVideo()
+      if (!emitting && currentVideo && syncEnabled) {
+        stopVideo()
+        if (f < currentVideo.start || (f >= currentVideo.end && selectedVideo !== masterSelection)) selectedVideo = null
+      }
       actionError = ''
     }
     priorFrame = f
@@ -429,8 +587,14 @@ export function createAITimeline({
     clips = [...(doc.aiVideos || [])].filter(c => c.end > c.start && c.start <= doc.end &&
       c.state !== 'idle' && keys.some((k, i) => k.frame === c.start && keys[i + 1]?.frame === c.end)
     ).sort((a, b) => a.start - b.start)
+    master = validatedMaster(doc, keys, clips)
+    if (!master && selectedVideo === masterSelection) {
+      stopVideo()
+      selectedVideo = null
+    }
+    playAll.hidden = !clips.some(complete)
     const nextSig = JSON.stringify([doc.end, doc.fps,
-      keys.map(k => [k.frame, k.prompt, k.state, k.url, k.previousUrl, k.error,!!k.guideThumb,approved(k)]),
+      keys.map(k => [k.frame, k.prompt, k.state, k.url, k.previousUrl, k.error,!!k.guideThumb,!!k.depthThumb,approved(k)]),
       clips.map(c => [c.start, c.end, c.mode, c.prompt, c.state, c.url, c.error])])
     if (signature !== nextSig) {
       signature = nextSig
@@ -590,53 +754,91 @@ export function createAITimeline({
     } else jump(clamp(f, item.start, item.end), item)
   })
   function retime(){
+    if (currentVideo && currentVideo === master) {
+      video.playbackRate = 1
+      return
+    }
     if(!currentVideo||!Number.isFinite(video.duration))return
     video.playbackRate=clamp(video.duration*getDoc().fps/Math.max(1,currentVideo.end-currentVideo.start),.25,12)
   }
-  on(video, 'loadedmetadata', ()=>{retime();alignPlayer()})
-  on(video, 'play', () => {
+  function onPlayer(event, handler) {
+    for (const player of players) on(player, event, () => {
+      if (player === video && currentVideo && !disposed) handler()
+    })
+  }
+  onPlayer('loadedmetadata', () => {
+    if (currentVideo === master && Math.abs(video.duration * master.fps - (master.end - master.start + 1)) > .5) {
+      if (playSourceClips()) return
+    }
+    retime()
+    if (pendingScrub != null) seekPreview(pendingScrub)
+    else alignPlayer()
+  })
+  onPlayer('play', () => {
+    if (!playing || playing.player !== video || playing.token !== sourceId) return
     retime()
     play.replaceChildren(createElement(Pause))
     label(play, 'Pause generated video')
     cancelAnimationFrame(playRequest)
     refreshPlayer()
   })
-  on(video, 'pause', () => {
+  onPlayer('pause', () => {
+    if (!video.paused) return
+    if (!video.ended) playing = null
     play.replaceChildren(createElement(Play))
     label(play, 'Play generated video')
     cancelAnimationFrame(playRequest)
   })
-  on(video, 'ended', () => {
-    if (currentVideo && syncEnabled) {
-      const end=currentVideo.end
-      const nextClip=clips.find(c=>c.start===end&&complete(c))
-      if(nextClip){
-        selectedVideo=interval(nextClip)
-        selectedKey=null
-        seek(end)
-        video.currentTime=0
-        video.play().catch(handleError)
-        return
-      }
-      seek(end)
+  onPlayer('ended', () => {
+    if (!playing || playing.player !== video || playing.token !== sourceId || !video.ended) return
+    const end = currentVideo.end
+    const next = syncEnabled && currentVideo !== master && nextClip(currentVideo)
+    stopVideo()
+    if (next) {
+      selectClip(next, end)
+      startPlaying()
+      return
     }
-    refreshPlayer()
+    if (syncEnabled) selectClip(currentVideo, end)
+    scrub.value = 1
+    syncLabel(time, String(end))
+  })
+  on(playAll, 'click', () => {
+    update()
+    const first = master || clips.find(complete)
+    if (!first) return
+    stopVideo()
+    syncEnabled = true
+    sync.setAttribute('aria-pressed', 'true')
+    selectClip(first, first.start)
+    startPlaying()
   })
   on(play, 'click', () => {
-    if (!currentVideo) return
-    if (!video.paused) return stopVideo()
-    selectedVideo = interval(currentVideo)
-    if (video.ended || videoFraction() >= .999) video.currentTime = 0
-    video.play().catch(handleError)
+    if (playing || !video.paused) return stopVideo()
+    if (!currentVideo) {
+      const clip = outgoingClip()
+      if (!clip) return
+      selectClip(clip, clip.start)
+    }
+    if (!currentVideo || !complete(currentVideo)) return
+    selectedVideo = currentVideo === master ? masterSelection : interval(currentVideo)
+    selectedKey = null
+    if (video.ended || videoFraction() >= .999 || (syncEnabled && frame() === currentVideo.end)) {
+      if (syncEnabled) selectClip(currentVideo, currentVideo.start)
+      seekPreview(0)
+    }
+    startPlaying()
   })
   on(scrub, 'input', () => {
-    if (!currentVideo || !Number.isFinite(video.duration)) return
+    const clip = currentVideo || outgoingClip()
+    if (!clip) return
+    const fraction = clamp(Number(scrub.value), 0, 1)
     stopVideo()
-    const fraction = Number(scrub.value)
-    video.currentTime = fraction * video.duration
-    const at = Math.round(currentVideo.start + fraction * (currentVideo.end - currentVideo.start))
+    const at = Math.round(clip.start + fraction * (clip.end - clip.start))
+    selectClip(clip, syncEnabled ? at : frame())
+    seekPreview(fraction)
+    scrub.value = fraction
     syncLabel(time, String(at))
-    if (syncEnabled) seek(at)
   })
   on(sync, 'click', () => {
     syncEnabled = !syncEnabled
@@ -650,13 +852,19 @@ export function createAITimeline({
     if (document.fullscreenElement === monitor) document.exitFullscreen().catch(handleError)
     else monitor.requestFullscreen?.().catch(handleError)
   })
-  for (const media of [video, image]) {
+  for (const media of [...players, image]) {
     on(media, 'error', () => {
+      if (media === standby) {
+        bufferedUrl = ''
+        return
+      }
       if (!media.hasAttribute('src')) return
+      if (media === video && playSourceClips()) return
+      if (media === video) stopVideo()
       notice = 'Preview unavailable'
       showError(notice)
     })
-    on(media, 'loadeddata', () => { notice = '' })
+    on(media, 'loadeddata', () => { if (media !== standby) notice = '' })
   }
   on(fold, 'click', () => {
     foldState = !foldState
@@ -691,6 +899,7 @@ export function createAITimeline({
       clearTimeout(imageTimer)
       clearTimeout(inputTimer)
       stopVideo()
+      clearStandby()
       video.removeAttribute('src')
       video.load()
       strip.remove()

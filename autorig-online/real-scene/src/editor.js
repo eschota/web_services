@@ -1,3 +1,4 @@
+import {createViewportVariants} from './viewport-variants.js'
 import {createViewportShot} from './viewport-shot.js'
 import {createViewportLens} from './viewport-lens.js'
 import {createViewportCompare} from './viewport-compare.js'
@@ -45,7 +46,7 @@ const current=()=>obj(state.selected)
 const canvas=$('#screen')
 const region=$('#viewport')
 const dialog=$('#modal')
-let engine, timeline, ai, objectPhotos, lensHUD, compare, shotHUD, lensEditing=false
+let engine, timeline, ai, objectPhotos, lensHUD, compare, shotHUD, variantHUD, lensEditing=false
 const track=id=>listTracks(doc).find(t=>t.id===id)
 const selection=()=>state.selected+'|'+state.prop
 const passes={beauty:'Beauty',clay:'Clay',depth:'Depth',normals:'Normals',ids:'Object ID',pose:'Pose'}
@@ -90,6 +91,7 @@ function showTimeline(){
   lensHUD?.update()
   compare?.update()
   shotHUD?.update()
+  variantHUD?.update()
   garmentHover?.update()
 }
 function thumb(){
@@ -112,6 +114,7 @@ function refreshFields(){
   lensHUD?.update()
   compare?.update()
   shotHUD?.update()
+  variantHUD?.update()
   const focus=$('#focusValue')
   if(focus)focus.textContent=engine.camera.userData.focusDistance.toFixed(2)
   const o=current()
@@ -226,6 +229,7 @@ function toolbar(){
   lensHUD?.update()
   compare?.update()
   shotHUD?.update()
+  variantHUD?.update()
   garmentHover?.update()
 }
 function refresh(){
@@ -635,6 +639,7 @@ function styleChange(key,value,append=false,raise=false,actorId=state.selected){
   garmentHover?.update()
   compare?.update()
   shotHUD?.update()
+  variantHUD?.update()
 }
 function wardrobeHover(){
   garmentHover=installGarmentHover(canvas,{
@@ -1114,7 +1119,11 @@ export async function boot(){
     updateEditor(){debug();refreshFields()}
   })
   shotHUD=createViewportShot({viewport:region,getDoc:()=>doc,state,seek,updateShot:ai.updateShot,openKeySettings:ai.openKeySettings})
-  ai.onReceipt(()=>{compare.update();shotHUD.update()})
+  variantHUD=createViewportVariants({viewport:region,getDoc:()=>doc,state,choose:(frame,index)=>{
+    ai.selectVariant(frame,index)
+    compare.showVariant()
+  }})
+  ai.onReceipt(()=>{compare.update();shotHUD.update();variantHUD.update()})
   events()
   top()
   outliner()

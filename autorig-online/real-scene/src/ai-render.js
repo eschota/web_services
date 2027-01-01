@@ -145,17 +145,18 @@ async function portraitUrl(blob,signal){
   signal?.throwIfAborted()
   return url
 }
-export async function submitStill({ rgb, depth, portrait, scenePrompt='', referenceGuide='',guideStrengths=[1,1,.8],depthEnabled=true,replaceBackground=true,camera,lockFraming=false, width=draftSize.width,height=draftSize.height,prompt = '', seed = 0, signal }) {
-  checkBlob(rgb, 'image/png', 'Color frame')
+export async function submitStill({ rgb, depth, portrait, scenePrompt='', referenceGuide='',guideStrengths=[1,1,.8],rgbEnabled=!!rgb,depthEnabled=true,replaceBackground=true,camera,lockFraming=false, width=draftSize.width,height=draftSize.height,prompt = '', seed = 0, signal }) {
+  if(!rgbEnabled&&!depthEnabled)throw Error('Enable depth or RGB before submitting a shot.')
+  if(rgbEnabled)checkBlob(rgb, 'image/png', 'Color frame')
   if(depthEnabled)checkBlob(depth, 'image/png', 'Depth frame')
   checkedSeed(seed)
-  const colorUrl = await reference(rgb, signal)
+  const colorUrl = rgbEnabled?await reference(rgb, signal):null
   const depthUrl = depthEnabled?await reference(depth, signal):null
   const identity=await portraitUrl(portrait,signal)
-  const direction=stillDirection({scenePrompt,prompt,replaceBackground,hasDepth:!!depthUrl,hasPortrait:!!identity,referenceGuide,lockFraming,camera})
+  const direction=stillDirection({scenePrompt,prompt,rgbEnabled,replaceBackground,hasDepth:!!depthUrl,hasPortrait:!!identity,referenceGuide,lockFraming,camera})
   const inputs=[[colorUrl,guideStrengths[0],false],[depthUrl,guideStrengths[2]??.8,true],[identity,guideStrengths[1],false]].filter(([url])=>url)
   return submit('/api/qwen-image', {
-    mode:'edit',image_url:colorUrl,reference_image_urls:inputs.slice(1).map(i=>i[0]),
+    mode:'edit',image_url:inputs[0][0],reference_image_urls:inputs.slice(1).map(i=>i[0]),
     system_prompt:cinemaSystem,
     reference_strengths:inputs.map(i=>i[1]),
     reference_attenuate:inputs.map(i=>i[2]),
@@ -176,7 +177,7 @@ export async function submitVideo({ firstUrl, lastUrl, prompt = '', seed = 0, se
   const body = {
     image_url: first, prompt: String(prompt).trim(), prompt_translate: false,
     checkpoint: minimax ? MINIMAX : LTX,
-    width: longGuide ? 512 : 832, height: longGuide ? 288 : 468,
+    width: minimax ? draftSize.width : longGuide ? 512 : 832, height: minimax ? draftSize.height : longGuide ? 288 : 468,
     frame_count: frameCount, fps: 24, seed: checkedSeed(seed), wait_seconds: 0,
   }
   if (mode === 'control') {

@@ -1,43 +1,14 @@
+import {aiSignature} from './shot-signature.js'
+import {sameShot,rememberStill,useStill,watchVariants} from './shot-variants.js'
 import {captureGuides} from './guide-capture.js'
-import {inputOptions,draftSize} from './frame-inputs.js'
+import {draftSize} from './frame-inputs.js'
 import {editKey} from './key-settings.js'
 import {approvedTake,clearApproval,toggleApproval,prepareStillReview} from './approvals.js'
-import {frameContext,frameReferences,intervalDirection} from './frame-context.js'
+import {frameReferences,intervalDirection} from './frame-context.js'
 import {createAIQueue} from './ai-queue.js'
 import {createAITimeline} from './ai-timeline.js'
 import * as render from './ai-render.js'
-import {getKeys,keyAtOrBefore,sample} from './project.js'
 import {notify} from './ui.js'
-
-function aiSignature(doc,frame){
-  const camera=doc.objects.find(o=>o.id===doc.activeCamera)
-  const props=(o,names)=>Object.fromEntries(names.map(name=>[name,sample(o,name,frame)]))
-  const objects=[]
-  for(const o of doc.objects){
-    if(!o.visible||o.kind==='camera')continue
-    const {id,kind,color,distance,shadow,primitive,surfaces,variants,sockets,topLayers,bottomLayers,hairLayers,accessoryLayers,hair,cloth}=o
-    const item={id,kind,primitive,color,distance,shadow,surfaces,variants,sockets,topLayers,bottomLayers,hairLayers,accessoryLayers,hair,cloth,
-                asset:o.asset?.id,...props(o,['transform'])}
-    if(o.kind==='character'){
-      const keys=getKeys(o,'clip')
-      item.motion={...sample(o,'clip',frame),origin:keyAtOrBefore(keys,frame)?.frame||1,
-        next:keys.find(k=>k.frame>frame)?.frame,assets:o.motionAssets?.map(m=>m.id)}
-      item.pose=Object.fromEntries(Object.keys(o.bones||{}).sort().map(k=>[k,sample(o,'bone/'+k,frame)]))
-    }
-    if(o.kind==='light')item.intensity=sample(o,'intensity',frame)
-    objects.push(item)
-  }
-  const shot=doc.aiKeys?.find(k=>k.frame===frame)
-  const {view,refs}=frameContext(doc,frame)
-  const options=inputOptions(doc,frame)
-  const resolved=view.objects
-  const [rgb,photo,depth]=view.guideStrengths
-  const inputs={rgb,blur:view.blur,replaceBackground:options.replaceBackground,depth:view.depthEnabled?depth:null,photo:refs.length?photo:null,scene:options.scene}
-  return {v:6,frame,draftSize,inputs,seed:shot?.seed,...(shot?.lockFraming?{lockFraming:true}:{}),fps:doc.fps,...(view.scenePrompt?{scenePrompt:view.scenePrompt}:{}),
-    ...(resolved.length?{subjectContext:resolved}:{}),lighting:doc.lighting,lightingRevision:doc.bake?.createdAt??doc.bake?.covered,
-    camera:{...props(camera,['position','target','lens']),follow:camera.follow,aperture:camera.aperture,manualFocus:camera.manualFocus},
-    objects}
-}
 
 function png(canvas){
   return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('Unable to read scene pixels.')),'image/png'))
@@ -67,8 +38,13 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
     const {aiKeys,aiVideos,aiCache,autoVideo,aiInputDrafts}=active
     try{sessionStorage.setItem('rs.draft.'+active.id,JSON.stringify({aiKeys,aiVideos,aiCache,autoVideo,aiInputDrafts,updatedAt:active.updatedAt}))}catch{}
   }
+  const variants=watchVariants({status:render.taskStatus,changed(key){
+    if(!active?.aiKeys?.includes(key))return
+    store();persistResults();ui?.update();receipts?.(key)
+  }})
   const queue=createAIQueue({capture,render,changed(key){
     if(!active)return
+    rememberStill(key)
     store()
     persistResults()
     ui?.update()
@@ -99,11 +75,12 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
         return miniature.toDataURL('image/jpeg',.83)
       }
       if(entry){
-        entry.guideThumb=makeThumb(color)
+        if(color)entry.guideThumb=makeThumb(color)
+        else delete entry.guideThumb
         if(depthMap)entry.depthThumb=makeThumb(depthMap)
         else delete entry.depthThumb
       }
-      const rgb=png(color),depth=depthMap?png(depthMap):null
+      const rgb=color?png(color):null,depth=depthMap?png(depthMap):null
       // toBlob snapshots synchronously. Give the editor back its viewport
       // before PNG encoding and network I/O finish in the background.
       return Promise.all([rgb,depth,frameReferences(doc,frame)]).then(([rgb,depth,context])=>({rgb,depth,...context,width:draftSize.width,height:draftSize.height}))
@@ -121,6 +98,7 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
     const signature=aiSignature(active,key.frame)
     if(!now&&key.state&&key.state!=='idle'&&key.queuedPrompt===keyText(key)&&
       JSON.stringify(signature)===JSON.stringify(key.signature))return
+    if(!sameShot(key.signature,signature))delete key.variants
     clearApproval(active,key)
     key.queuedPrompt=keyText(key)
     for(const clip of active.aiVideos)if(clip.start===key.frame||clip.end===key.frame){
@@ -249,6 +227,17 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
     }
     else if(typeof frame==='object'&&approvedTake(active))queue.retry(frame)
   }
+  function selectVariant(frame,index){
+    const key=still(frame)
+    if(!key||state.playing||state.loading||state.exporting||key.state!=='completed')return
+    if(!key.variants?.[index]?.url||key.variants[index].url===key.url)return
+    checkpoint()
+    if(!useStill(key,index))return
+    clearApproval(active,key)
+    key.signature=structuredClone(aiSignature(active,frame))
+    for(const clip of active.aiVideos)if(clip.start===frame||clip.end===frame)queue.cancel(clip)
+    store();ui.update();receipts?.(key)
+  }
   function openKeySettings(frame){
     const key=still(frame)
     if(!key||state.exporting)return
@@ -295,14 +284,15 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
     }
     prepareStillReview(doc)
     // Opening an old review must not re-submit all its stills on the first unrelated edit.
-    for(const key of doc.aiKeys||[])if(key.signature?.v!==6&&['completed','pending','rendering','error'].includes(key.state)){
+    for(const key of doc.aiKeys||[])if(key.signature?.v!==7&&['completed','pending','rendering','error'].includes(key.state)){
       key.signature=structuredClone(aiSignature(doc,key.frame))
       key.queuedPrompt=keyText(key)
     }
     queue.attach(doc)
+    variants.attach(doc)
     ui.update()
   }
-  return {attach,updateShot,openKeySettings,update:()=>ui.update(),invalidate,store,apply(){
+  return {attach,updateShot,openKeySettings,selectVariant,update:()=>ui.update(),invalidate,store,apply(){
     for(const k of active.aiKeys)schedule(k)
     store();ui.update()
   },onReceipt(fn){receipts=fn}}

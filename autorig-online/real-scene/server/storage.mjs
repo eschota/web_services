@@ -14,7 +14,7 @@ const pendingWrites = new Map()
 const digestPattern = /^[a-f0-9]{64}$/
 const sceneIdPattern = /^[a-zA-Z0-9_-]{1,128}$/
 const modelPattern = /\.(?:glb|gltf|vrm|fbx|obj|stl|dae|ply|3ds|usdz|realscene\.json)$/i
-const resourcePattern = /\.(?:bvh|bin|mtl|jpe?g|png|webp|tga|bmp|ktx2|dds|gif|hdr|exr|avif|svg|tiff?)$/i
+const resourcePattern = /\.(?:mp4|bvh|bin|mtl|jpe?g|png|webp|tga|bmp|ktx2|dds|gif|hdr|exr|avif|svg|tiff?)$/i
 const maxExchangeBytes = 128 * 1024 ** 2
 const limits = {
   scenes: { count: 256, bytes: 1024 ** 3 },
@@ -289,6 +289,15 @@ export function installStorage(app, projectDir) {
     try {
       await pipeline(req, meter, createWriteStream(temp, { flags: 'wx' }))
       if (!size) throw badRequest('This file is empty.')
+      if (/\.mp4$/i.test(name)) {
+        const fd=await open(temp,'r')
+        try {
+          const buf=Buffer.alloc(12)
+          const {bytesRead}=await fd.read(buf,0,buf.length,0)
+          if(bytesRead!==12||buf.toString('ascii',4,8)!=='ftyp'||buf.readUInt32BE(0)>size)
+            throw badRequest('Invalid MP4 header.',422)
+        }finally{await fd.close()}
+      }
       if (exchange) {
         let scene
         try {
@@ -323,7 +332,7 @@ export function installStorage(app, projectDir) {
     const asset = await readJson(path.join(req.library.assets, req.params.id + '.json'))
     const ext = path.extname(asset.name).toLowerCase()
     const images = ['.png', '.jpeg', '.jpg', '.webp', '.avif', '.bmp', '.gif']
-    res.set('Content-Type', images.includes(ext) ? 'image/' + (ext === '.jpg' ? 'jpeg' : ext.slice(1)) : 'application/octet-stream')
+    res.set('Content-Type', ext === '.mp4' ? 'video/mp4' : images.includes(ext) ? 'image/' + (ext === '.jpg' ? 'jpeg' : ext.slice(1)) : 'application/octet-stream')
     res.set('Cross-Origin-Resource-Policy', 'same-origin')
     res.set('X-Content-Type-Options', 'nosniff')
     res.set('Content-Security-Policy', "default-src 'none'; sandbox")

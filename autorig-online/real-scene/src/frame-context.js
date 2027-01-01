@@ -23,15 +23,15 @@ export function frameContext(doc,frame){
   const view={version:1,type:'RealScene.FrameContext',sceneId:doc.id,frame,fps:doc.fps,
     camera:camera?{id:camera.id,position:sample(camera,'position',frame),target:sample(camera,'target',frame),
       lens:sample(camera,'lens',frame),follow:camera.follow}:null,
-    guideStrengths:options.guideStrengths,depthEnabled:options.depth,replaceBackground:options.replaceBackground,blur:options.blur,seed:shot?.seed,lockFraming:!!shot?.lockFraming,scenePrompt:direction,framePrompt:clean(shot?.prompt),objectPrompt:prompts,objects:subjects}
+    guideStrengths:options.guideStrengths,rgbEnabled:options.rgb,depthEnabled:options.depth,replaceBackground:options.replaceBackground,blur:options.blur,seed:shot?.seed,lockFraming:!!shot?.lockFraming,scenePrompt:direction,framePrompt:clean(shot?.prompt),objectPrompt:prompts,objects:subjects}
   return {view,refs:ctx.references,text:[direction,prompts].filter(Boolean).join('\n\n')}
 }
 
 export async function frameReferences(doc,frame){
   const {view,refs,text}=frameContext(doc,frame)
   const portrait=await contextSheet(refs)
-  return {portrait,scenePrompt:text,referenceGuide:sheetDescription(refs,view.depthEnabled?3:2),view,
-    guideStrengths:view.guideStrengths,depthEnabled:view.depthEnabled,replaceBackground:view.replaceBackground,lockFraming:view.lockFraming,camera:view.camera}
+  return {portrait,scenePrompt:text,referenceGuide:sheetDescription(refs,view.rgbEnabled&&view.depthEnabled?3:2),view,
+    guideStrengths:view.guideStrengths,rgbEnabled:view.rgbEnabled,depthEnabled:view.depthEnabled,replaceBackground:view.replaceBackground,lockFraming:view.lockFraming,camera:view.camera}
 }
 
 export function intervalDirection(doc,a,b,action){
