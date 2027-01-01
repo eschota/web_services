@@ -21,7 +21,7 @@ export function frameContext(doc,frame){
   const view={version:1,type:'RealScene.FrameContext',sceneId:doc.id,frame,fps:doc.fps,
     camera:camera?{id:camera.id,position:sample(camera,'position',frame),target:sample(camera,'target',frame),
       lens:sample(camera,'lens',frame),follow:camera.follow}:null,
-    guideStrengths:doc.guideStrengths||[1,1,1],scenePrompt:direction,framePrompt:clean(shot?.prompt),objectPrompt:prompts,objects:subjects}
+    guideStrengths:shot?.guideStrengths||doc.guideStrengths||[1,1,1],lockFraming:!!shot?.lockFraming,scenePrompt:direction,framePrompt:clean(shot?.prompt),objectPrompt:prompts,objects:subjects}
   return {view,refs:ctx.references,text:[direction,prompts].filter(Boolean).join('\n\n')}
 }
 

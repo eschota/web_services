@@ -1,6 +1,6 @@
 import {approved,approvedTake} from './approvals.js'
 import {
-  Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, Film, Image, ImagePlus,
+  Check, SlidersHorizontal, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, Film, Image, ImagePlus,
   Link2, LoaderCircle, Maximize2, Pause, Play, RefreshCw, Sparkles, Trash2, createElement,
 } from 'lucide'
 import './ai-timeline.css'
@@ -50,7 +50,7 @@ function syncLabel(node, value) {
 }
 
 export function createAITimeline({
-  timeline, getDoc, seek, setPrompt, removeKey, moveKey, generateVideo, retry, preview, reviewKey, onAutoVideo, onVideoMode,
+  timeline, getDoc, seek, setPrompt, removeKey, moveKey, generateVideo, retry, preview, reviewKey, keySettings, onAutoVideo, onVideoMode,
 }) {
   const ruler = timeline.querySelector('.tl-ruler')
   const windowRange = timeline.querySelector('.tl-overview-window')
@@ -76,6 +76,7 @@ export function createAITimeline({
   input.autocomplete = 'off'
   input.setAttribute('aria-label', 'AI prompt at current frame')
   const apply = button(compose, 'rat-apply', ImagePlus, 'Add an AI key at this frame', 'Add key')
+  const settings=button(compose,'rat-key-settings',SlidersHorizontal,'Keyframe settings')
   const accept=button(compose,'rat-approve',Check,'Approve keyframe for video')
   const redo = button(compose, 'rat-retry', RefreshCw, 'Regenerate this image')
   const remove = button(compose, 'rat-remove', Trash2, 'Delete this AI key')
@@ -434,6 +435,8 @@ export function createAITimeline({
     remove.disabled = !key
     apply.hidden = !!key
     const ready=approvedTake(doc)
+    settings.hidden=!key
+    settings.setAttribute('aria-pressed',String(!!key?.guideStrengths||!!key?.lockFraming))
     accept.disabled=!key?.url||key.state!=='completed'
     accept.hidden=!key
     accept.setAttribute('aria-pressed',String(approved(key)))
@@ -479,6 +482,7 @@ export function createAITimeline({
     if (input.value.trim()) commitPrompt()
     else input.focus()
   })
+  on(settings,'click',()=>{commitPrompt();keySettings?.(frame())})
   on(accept,'click',()=>invoke(()=>reviewKey?.(frame())))
   on(redo, 'click', () => {
     const current = frame()

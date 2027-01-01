@@ -144,14 +144,14 @@ async function portraitUrl(blob,signal){
   signal?.throwIfAborted()
   return url
 }
-export async function submitStill({ rgb, depth, portrait, scenePrompt='', referenceGuide='',guideStrengths=[1,1,1], width=1280,height=720,prompt = '', seed = 0, signal }) {
+export async function submitStill({ rgb, depth, portrait, scenePrompt='', referenceGuide='',guideStrengths=[1,1,1],lockFraming=false, width=1280,height=720,prompt = '', seed = 0, signal }) {
   checkBlob(rgb, 'image/png', 'Color frame')
   checkBlob(depth, 'image/png', 'Depth frame')
   checkedSeed(seed)
   const colorUrl = await reference(rgb, signal)
   const identity=await portraitUrl(portrait,signal)
   const depthUrl = await reference(depth, signal)
-  const direction=stillDirection({scenePrompt,prompt,hasPortrait:!!identity,referenceGuide})
+  const direction=stillDirection({scenePrompt,prompt,hasPortrait:!!identity,referenceGuide,lockFraming})
   return submit('/api/qwen-image', {
     mode:'edit',image_url:colorUrl,reference_image_urls:[identity,depthUrl].filter(Boolean),
     system_prompt:cinemaSystem,

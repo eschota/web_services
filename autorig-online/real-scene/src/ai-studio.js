@@ -1,3 +1,4 @@
+import {editKey} from './key-settings.js'
 import {approvedTake,clearApproval,toggleApproval,prepareStillReview} from './approvals.js'
 import {frameContext,frameReferences,intervalDirection} from './frame-context.js'
 import {createAIQueue} from './ai-queue.js'
@@ -24,8 +25,10 @@ function aiSignature(doc,frame){
     if(o.kind==='light')item.intensity=sample(o,'intensity',frame)
     objects.push(item)
   }
+  const shot=doc.aiKeys?.find(k=>k.frame===frame)
+  const strengths=shot?.guideStrengths||doc.guideStrengths
   const resolved=frameContext(doc,frame).view.objects
-  return {v:3,frame,...(doc.guideStrengths?{guideStrengths:doc.guideStrengths}:{}),fps:doc.fps,...(doc.scenePrompt?{scenePrompt:doc.scenePrompt}:{}),
+  return {v:3,frame,...(strengths?{guideStrengths:strengths}:{}),...(shot?.lockFraming?{lockFraming:true}:{}),fps:doc.fps,...(doc.scenePrompt?{scenePrompt:doc.scenePrompt}:{}),
     ...(resolved.length?{subjectContext:resolved}:{}),lighting:doc.lighting,lightingRevision:doc.bake?.createdAt??doc.bake?.covered,
     camera:{...props(camera,['position','target','lens']),follow:camera.follow,aperture:camera.aperture,manualFocus:camera.manualFocus},
     objects}
@@ -96,7 +99,7 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
       const depth=png(canvas)
       // toBlob snapshots synchronously. Give the editor back its viewport
       // before PNG encoding and network I/O finish in the background.
-      return Promise.all([rgb,depth,frameReferences(doc,frame)]).then(([rgb,depth,context])=>({rgb,depth,...context,guideStrengths:doc.guideStrengths,width:1792,height:1008}))
+      return Promise.all([rgb,depth,frameReferences(doc,frame)]).then(([rgb,depth,context])=>({rgb,depth,...context,guideStrengths:entry?.guideStrengths||doc.guideStrengths,lockFraming:entry?.lockFraming,width:1792,height:1008}))
     }finally{
       doc.frame=oldFrame
       stage.setPass(oldPass)
@@ -159,9 +162,9 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
     if(!source||to===from||state.exporting)return
     if(still(to)){notify('There is already an AI key at frame '+to);return}
     checkpoint()
-    const {prompt,seed,videoMode,videoPrompt}=source
+    const {prompt,seed,videoMode,videoPrompt,guideStrengths,lockFraming}=source
     if(!copy)removeKey(from,true)
-    const key={frame:to,prompt,seed,videoMode,videoPrompt}
+    const key={frame:to,prompt,seed,videoMode,videoPrompt,guideStrengths,lockFraming}
     active.aiKeys.push(key)
     active.aiKeys.sort((a,b)=>a.frame-b.frame)
     seek(to)
@@ -226,6 +229,15 @@ export function createVideoStudio({timeline,stage,getDoc,state,seek,checkpoint,c
     else if(typeof frame==='object'&&approvedTake(active))queue.retry(frame)
   }
   ui=createAITimeline({timeline,getDoc,seek,setPrompt,removeKey,moveKey,generateVideo:video,retry,
+    keySettings(frame){
+      const key=still(frame)
+      if(!key||state.exporting)return
+      editKey(key,active,patch=>{
+        checkpoint()
+        Object.assign(key,patch)
+        schedule(key);store();ui.update()
+      })
+    },
     reviewKey(frame){
       const key=still(frame)
       if(!key||state.exporting)return

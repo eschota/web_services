@@ -40,7 +40,7 @@ function shots(graph,data){
     if(profile)addText('objects_'+i,30,y+342,profile)
     graph.nodes.push({...mediaNode(id,y,points[i]),x:910})
     if(data.photo){
-      const direction=stillDirection({prompt:'Match the following frame cue.',hasPortrait:!!portrait,referenceGuide:ctx.guide||''})
+      const direction=stillDirection({prompt:'Match the following frame cue.',hasPortrait:!!portrait,referenceGuide:ctx.guide||'',lockFraming:ctx.view?.lockFraming})
       const weights=ctx.view?.guideStrengths||[1,1,1]
       const lens=camera?' Match the '+Number(camera.lens).toFixed(1)+' mm lens of the guide.':''
       addText('layout_'+i,30,y+649,direction+ lens)

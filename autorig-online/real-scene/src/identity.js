@@ -27,14 +27,16 @@ export function identityPng(asset){
   return pending
 }
 
-export function stillDirection({scenePrompt='',prompt='',hasPortrait=false,referenceGuide=''}){
+export function stillDirection({scenePrompt='',prompt='',hasPortrait=false,referenceGuide='',lockFraming=false}){
   return [
+    lockFraming?'STRICT CAMERA MATCH. The crop, figure scale, visible body parts and number of subjects must be identical to image 1. This is a local rephotography pass. Only reconstruct what is already inside the frame. Anything beyond the image boundaries stays outside the frame. The current frame cue has priority over the general action.':'',
     'Photograph a real live-action feature film. Rebuild the scene as a practical set lit for cinema. <image1> is a rough blocking guide only. Preserve camera, scale, lens perspective, framing, pose, hand placement, props and light direction. Discard all game graphics, computer shading and mannequin skin.',
     referenceGuide?'<image2> is an appearance reference sheet only. Match the individual facial landmarks, natural proportions and colours of the subject. For people, do not transfer the reference clothing, degree of undress, pose or background. Show the performer fully clothed. For props, match shape, surface and materials. Produce one continuous photographic scene. '+referenceGuide:hasPortrait?'<image2> supplies facial identity, hair and complexion only. Never copy the pose, clothing, border, graphics or background of the portrait. Do not add a second figure.':'Use the subject identity from the guide.',
     (hasPortrait?'<image3>':'<image2>')+' is the Z-depth map of image 1, near white. Use it only for perspective, separation and occlusion. Do not render the map.',
     'Follow the scene direction for wardrobe and set dressing. Retain the guide clothing and props unless an explicit override appears below.',
     scenePrompt.trim(),
     'Action at this exact instant. '+prompt.trim(),
+    lockFraming?'Retain the same field of view. Keep out-of-frame features outside the photograph.':'',
     'Deliver one full-bleed photographic frame. Preserve the cast count. No frame border, captions, watermark, illustration, toy surfaces or 3D render.'
   ].filter(Boolean).join('\n\n')
 }

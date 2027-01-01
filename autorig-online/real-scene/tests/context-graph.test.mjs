@@ -71,3 +71,14 @@ test('multi-key shots remain image only until explicit approval',()=>{
   assert.ok(videos.every(x=>x.params.checkpoint==='h3ErosMax_beta5_3185144.safetensors'))
 })
 
+
+test('key framing has priority without changing the neighbouring key or the scene defaults',()=>{
+  const doc=makeScene()
+  doc.guideStrengths=[.75,1,.5]
+  doc.aiKeys=[{frame:1,lockFraming:true,guideStrengths:[1,1,1],prompt:'Portrait'},{frame:278,prompt:'Jump'}]
+  assert.deepEqual(frameContext(doc,1).view.guideStrengths,[1,1,1])
+  assert.equal(frameContext(doc,1).view.lockFraming,true)
+  assert.deepEqual(frameContext(doc,278).view.guideStrengths,[.75,1,.5])
+  assert.equal(frameContext(doc,278).view.lockFraming,false)
+})
+

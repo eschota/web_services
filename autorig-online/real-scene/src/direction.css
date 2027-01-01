@@ -18,3 +18,9 @@
 .guide-strengths label{display:flex;flex:1;min-width:142px;align-items:center;gap:7px;white-space:nowrap;color:#cdcdd4;font-size:11px}
 .guide-strengths input{flex:1;min-width:35px;max-width:140px;accent-color:var(--accent)}
 .guide-strengths output{font-size:11px;font-variant-numeric:tabular-nums;color:#ffb478}
+#modal:has(#shot-edit){width:min(650px,94vw)}
+#shot-edit textarea{display:block;width:100%;margin:8px 0 12px;min-height:120px;resize:vertical;background:#15161a;border:1px solid #46474c;border-radius:6px;font:13px/1.5 Inter,"Segoe UI",sans-serif;padding:10px;color:#ececef}
+#shot-edit .shot-lock,#shot-edit .shot-seed{display:flex;align-items:center;gap:7px;margin-top:11px}
+#shot-edit .shot-lock input{accent-color:var(--accent)}
+#shot-edit .shot-seed input{width:145px;margin-left:6px}
+#shot-edit .shot-seed span{font-size:11px;color:#a8a9b1;margin-left:auto}
